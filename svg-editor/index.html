@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SVG Editor</title>
+<title>cyanbasu</title>
 <!-- CodeMirror: CDN preferred, vendor/ fallback for offline use -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"
       onerror="this.onerror=null;this.href='vendor/codemirror.min.css'">
@@ -449,7 +449,7 @@ input[type=number], input[type=text] { font-family: inherit; font-size: inherit;
 
   <!-- Top bar -->
   <header id="topbar">
-    <span class="app-title">SVG Editor</span>
+    <span class="app-title">cyanbasu</span>
     <div class="sep"></div>
     <button class="tb-btn icon-only" id="btn-undo" title="Undo (Ctrl+Z)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 2.63-6.36L3 9.5"/></svg>
@@ -650,7 +650,7 @@ const HISTORY_MAX = 60;
 ═══════════════════════════════════════════════════════ */
 const LANG = {
   'zh-TW': {
-    appTitle: 'SVG 編輯器',
+    appTitle: 'cyanbasu',
     snapOn: '格線對齊', exportBtn: '匯出 SVG',
     langToggle: 'EN',
     tabProps: '屬性', tabLayers: '圖層',
@@ -677,7 +677,7 @@ const LANG = {
     statusShapes: (n) => `${n} 個物件`,
   },
   'en-GB': {
-    appTitle: 'SVG Editor',
+    appTitle: 'cyanbasu',
     snapOn: 'Snap to Grid', exportBtn: 'Export SVG',
     langToggle: '中',
     tabProps: 'Properties', tabLayers: 'Layers',
@@ -2802,6 +2802,242 @@ document.addEventListener('DOMContentLoaded', () => {
       nodes: [{ x: (x0 + x1) / 2, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], closed: true };
     state.shapes.push(sh); state.selectedIds = [sh.id]; pushHistory(); renderAll();
   });
+})();
+</script>
+<style>
+/* ─── p5.js mode ─── */
+#p5-pane { display: none; flex: 1; min-width: 0; overflow: hidden; }
+#app.p5-mode #toolbox, #app.p5-mode #canvas-scroll, #app.p5-mode #rightpanel { display: none; }
+#app.p5-mode #p5-pane { display: flex; }
+#app.p5-mode #topbar .svg-only, #app.p5-mode #statusbar { display: none; }
+#p5-left { width: 46%; min-width: 320px; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--bg1); }
+#p5-bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+#p5-bar select, #p5-bar label { font-size: 12px; color: var(--text); }
+#p5-bar select { height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg2); padding: 0 6px; }
+#p5-editor { flex: 1; overflow: hidden; }
+#p5-editor .CodeMirror, #p5-editor textarea { height: 100%; width: 100%; font-size: 12px; font-family: 'Fira Code', 'Cascadia Code', monospace; }
+#p5-editor textarea { border: 0; padding: 8px; resize: none; background: var(--bg2); color: var(--text); }
+#p5-log { min-height: 22px; max-height: 30%; overflow: auto; padding: 4px 8px; font: 11px monospace; color: var(--text2); border-top: 1px solid var(--border); white-space: pre-wrap; }
+#p5-log.err { color: var(--danger); }
+#p5-right { flex: 1; min-width: 0; background: #111; display: flex; }
+#p5-frame { flex: 1; border: 0; width: 100%; height: 100%; }
+#btn-mode { font-weight: 600; }
+</style>
+<script>
+(function () {
+  "use strict";
+  // p5.js mode: write a sketch on the left, run it in a sandboxed frame on the right.
+  // p5.js 2.3.4 is vendored at vendor/p5.min.js (LGPL-2.1, see vendor/p5.LICENSE.txt).
+  const $ = (id) => document.getElementById(id);
+  const KEY = "cyanbasu.p5.code";
+  const P5_URL = new URL("vendor/p5.min.js", location.href).href;
+  // banner templates: a template is one slide (window.CAROUSEL_SLIDES.push({...})); the layout engine is vendor/cb-kit-banner.js
+  const KIT_URL = new URL("vendor/cb-kit-banner.js", location.href).href;
+  const TEMPLATES = ["banner-ring", "banner-bars", "banner-tower", "banner-stamp"];
+  const isSlide = (code) => /CAROUSEL_SLIDES/.test(code);
+  const JS_MODE = "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js";
+  const zh = () => state.lang === "zh-TW";
+  const S = (a, b) => (zh() ? a : b);
+
+  const EXAMPLES = {
+    hello: `// p5.js 2.x — edit and press Ctrl+Enter
+function setup() {
+  createCanvas(1280, 720);
+  textFont('sans-serif');
+}
+
+function draw() {
+  background(255, 248, 248);
+  const t = millis() / 1000;
+  noStroke();
+  for (let i = 0; i < 12; i++) {
+    const a = t + i * TWO_PI / 12;
+    fill(i % 2 ? '#e80010' : '#1074b8');
+    circle(width / 2 + cos(a) * 220, height / 2 + sin(a) * 220, 28 + 18 * sin(t * 2 + i));
+  }
+  fill('#241814');
+  textAlign(CENTER, CENTER);
+  textSize(72);
+  textStyle(BOLD);
+  text('Hello p5.js', width / 2, height / 2);
+}`,
+    countup: `// Motion design basics: timing, easing, a number counting up
+const T = { line: [0.2, 0.8], count: [0.6, 1.4], label: [1.6, 0.6] };
+const HOLD = 3;
+let t0;
+
+function setup() { createCanvas(1920, 1080); t0 = millis(); }
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const p = (k) => { const [s, d] = T[k]; return ease(constrain(((millis() - t0) / 1000 - s) / d, 0, 1)); };
+
+function draw() {
+  if ((millis() - t0) / 1000 > 4 + HOLD) t0 = millis();
+  background('#fff8f8');
+  stroke('#1074b8'); strokeWeight(4);
+  line(300, 300, 300 + 1320 * p('line'), 300);
+  noStroke(); fill('#e80010'); textStyle(BOLD); textSize(320);
+  text(Math.round(100 * p('count')), 300, 680);
+  fill(36, 24, 20, 255 * p('label')); textSize(72);
+  text('percent', 300, 800);
+}
+
+function keyPressed() { if (key === 'r') t0 = millis(); }`,
+  };
+
+  // ── UI
+  const lang = $("btn-lang");
+  const modeBtn = document.createElement("button");
+  modeBtn.className = "tb-btn"; modeBtn.id = "btn-mode";
+  lang.parentNode.insertBefore(modeBtn, lang);
+  // header buttons that only make sense for the SVG canvas
+  ["btn-undo", "btn-redo", "btn-snap", "btn-zoom-out", "zoom-display", "btn-zoom-in", "btn-zoom-reset", "btn-export",
+   "btn-px-theme", "btn-px-open", "btn-px-save"].forEach((id) => { const el = $(id); if (el) el.classList.add("svg-only"); });
+  document.querySelectorAll("#topbar .sep").forEach((el) => el.classList.add("svg-only"));
+
+  const pane = document.createElement("div");
+  pane.id = "p5-pane";
+  pane.innerHTML = `
+    <div id="p5-left">
+      <div id="p5-bar">
+        <button class="tb-btn primary" id="p5-run"></button>
+        <button class="tb-btn" id="p5-stop"></button>
+        <label><input type="checkbox" id="p5-auto"> <span id="p5-auto-l"></span></label>
+        <select id="p5-ex"></select>
+        <button class="tb-btn" id="p5-open"></button>
+        <button class="tb-btn" id="p5-save"></button>
+        <input type="file" id="p5-file" accept=".js,.txt,text/javascript,text/plain" hidden>
+      </div>
+      <div id="p5-editor"></div>
+      <div id="p5-log"></div>
+    </div>
+    <div id="p5-right"><iframe id="p5-frame" sandbox="allow-scripts allow-downloads" title="p5.js"></iframe></div>`;
+  $("workspace").appendChild(pane);
+
+  function labels() {
+    modeBtn.textContent = document.getElementById("app").classList.contains("p5-mode") ? "SVG" : "p5.js";
+    modeBtn.title = S("切換 SVG 編輯與 p5.js 執行模式", "Switch between SVG editing and p5.js mode");
+    $("p5-run").textContent = S("執行", "Run"); $("p5-run").title = "Ctrl+Enter";
+    $("p5-stop").textContent = S("停止", "Stop");
+    $("p5-auto-l").textContent = S("自動執行", "Auto-run");
+    $("p5-open").textContent = S("開檔", "Open");
+    $("p5-save").textContent = S("存檔", "Save");
+    const ex = $("p5-ex"), cur = ex.selectedIndex;
+    ex.innerHTML = "";
+    [["", S("範例…", "Examples…")], ["hello", S("基本動態", "Basic motion")], ["countup", S("計數動畫", "Count-up")],
+     ["banner-ring", S("Banner 範本：大數字＋圓環", "Banner: number + ring")],
+     ["banner-bars", S("Banner 範本：大數字＋長條", "Banner: number + bars")],
+     ["banner-tower", S("Banner 範本：大數字＋樓層", "Banner: number + building")],
+     ["banner-stamp", S("Banner 範本：大字章＋排名列", "Banner: stamp + ranking")]]
+      .forEach(([v, n]) => { const o = document.createElement("option"); o.value = v; o.textContent = n; ex.appendChild(o); });
+    ex.selectedIndex = Math.max(0, cur);
+  }
+  labels();
+  lang.addEventListener("click", () => setTimeout(labels, 0));
+
+  // ── editor (CodeMirror when available, textarea otherwise)
+  let cm = null, ta = null;
+  function loadSaved() {
+    try {
+      const v = localStorage.getItem(KEY);
+      if (typeof v === "string" && v.length > 0 && v.length < 2e6) return v;
+    } catch (e) { /* storage blocked */ }
+    return EXAMPLES.hello;
+  }
+  const getCode = () => (cm ? cm.getValue() : ta ? ta.value : "");
+  const setCode = (s) => { if (cm) cm.setValue(s); else if (ta) ta.value = s; save(); };
+  function save() { try { localStorage.setItem(KEY, getCode()); } catch (e) { /* storage full or blocked */ } }
+
+  function buildEditor() {
+    if (cm || ta) return;
+    const host = $("p5-editor"), code = loadSaved();
+    if (typeof CodeMirror === "undefined") {
+      ta = document.createElement("textarea"); ta.spellcheck = false; ta.value = code; host.appendChild(ta);
+      ta.addEventListener("input", onEdit);
+      return;
+    }
+    cm = CodeMirror(host, { value: code, mode: "javascript", theme: state.darkMode ? "dracula" : "default",
+      lineNumbers: true, tabSize: 2, indentUnit: 2, lineWrapping: false });
+    cm.on("change", onEdit);
+    if (!CodeMirror.modes.javascript) {
+      const s = document.createElement("script"); s.src = JS_MODE;
+      s.onload = () => cm && cm.setOption("mode", "javascript");
+      document.head.appendChild(s);
+    }
+  }
+  let autoTimer = 0;
+  function onEdit() { save(); if ($("p5-auto").checked) { clearTimeout(autoTimer); autoTimer = setTimeout(run, 800); } }
+
+  // ── runner
+  const frame = $("p5-frame");
+  const HEAD = [
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
+    "<style>html,body{margin:0;height:100%;background:#111;display:grid;place-items:center;overflow:hidden}",
+    "canvas{width:auto!important;height:auto!important;max-width:100vw;max-height:100vh}</style>",
+    "<script>function __ln(st){var m=/about:srcdoc:(\\d+)/.exec(String(st||''));return m?+m[1]:0}",
+    "addEventListener('error',function(e){parent.postMessage({cyanbasu:'err',msg:String(e.message),line:__ln(e.error&&e.error.stack)||e.lineno},'*')});",
+    "addEventListener('unhandledrejection',function(e){parent.postMessage({cyanbasu:'err',msg:String(e.reason),line:__ln(e.reason&&e.reason.stack)},'*')});",
+    "<\/script>",
+  ];
+  function run() {
+    const code = getCode().replace(/<\/script/gi, "<\\/script");
+    const slide = isSlide(code);
+    // a banner slide needs the layout engine before it and a preview call after it
+    const head = HEAD.concat([`<script src="${P5_URL}"><\/script>`], slide ? [`<script src="${KIT_URL}"><\/script>`] : [], ["<script>"]);
+    const offset = head.join("\n").split("\n").length;   // user code starts on this line + 1
+    frame.dataset.offset = offset;
+    const tail = slide ? "\n<\/script><script>window.CAROUSEL_KITS && CAROUSEL_KITS.banner.preview();<\/script>" : "\n<\/script>";
+    frame.srcdoc = head.join("\n") + "\n" + code + tail + "</head><body></body></html>";
+    log(slide ? S("執行中（Banner：點一下畫面後按 L 中英、E 進場、M 圖形、O 順序、D 深淺、S 存 PNG、G 存 GIF）",
+                  "Running (Banner: click the canvas, then L zh/en, E entrance, M graphic, O order, D dark, S PNG, G GIF)")
+              : S("執行中", "Running"), false);
+  }
+  function stop() { frame.srcdoc = "<!DOCTYPE html><body style=\"margin:0;background:#111\"></body>"; log(S("已停止", "Stopped"), false); }
+  function log(msg, err) { const el = $("p5-log"); el.textContent = msg; el.classList.toggle("err", !!err); }
+  window.addEventListener("message", (e) => {
+    if (e.source !== frame.contentWindow || !e.data || e.data.cyanbasu !== "err") return;
+    const ln = e.data.line ? Math.max(1, e.data.line - (+frame.dataset.offset || 0)) : 0;
+    log((ln ? S(`第 ${ln} 行：`, `Line ${ln}: `) : "") + e.data.msg, true);
+  });
+
+  // ── wiring
+  function setMode(on) {
+    document.getElementById("app").classList.toggle("p5-mode", on);
+    if (on) { buildEditor(); if (cm) setTimeout(() => cm.refresh(), 0); run(); } else stop();
+    labels();
+  }
+  modeBtn.addEventListener("click", () => setMode(!document.getElementById("app").classList.contains("p5-mode")));
+  $("p5-run").addEventListener("click", run);
+  $("p5-stop").addEventListener("click", stop);
+  $("p5-ex").addEventListener("change", (e) => {
+    const k = e.target.value; if (!k) return;
+    if (getCode().trim() && !confirm(S("用範例取代目前的程式碼？", "Replace the current code with the example?"))) { e.target.selectedIndex = 0; return; }
+    e.target.selectedIndex = 0;
+    if (EXAMPLES[k]) { setCode(EXAMPLES[k]); run(); return; }
+    if (!TEMPLATES.includes(k)) return;
+    fetch(new URL(`templates/${k}.js`, location.href).href).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then((t) => { setCode(t); run(); })
+      .catch((er) => log(S("範本載入失敗（請用網址開啟本頁，不要直接開檔）：", "Could not load the template (open this page over http, not as a file): ") + er.message, true));
+  });
+  $("p5-open").addEventListener("click", () => $("p5-file").click());
+  $("p5-file").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then((s) => { setCode(s); run(); log(f.name, false); }); e.target.value = "";
+  });
+  $("p5-save").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([getCode()], { type: "text/javascript" }));
+    a.download = "sketch.js"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // keep the SVG editor's single-key shortcuts away from the code editor
+  pane.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+    e.stopPropagation();
+  });
+  // in p5 mode the SVG canvas is hidden: its shortcuts (Delete, Ctrl+Z…) must not act on it
+  window.addEventListener("keydown", (e) => {
+    if (document.getElementById("app").classList.contains("p5-mode") && !pane.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  $("btn-dark").addEventListener("click", () => setTimeout(() => cm && cm.setOption("theme", state.darkMode ? "dracula" : "default"), 0));
 })();
 </script>
 </body>
