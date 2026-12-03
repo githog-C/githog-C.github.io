@@ -1,0 +1,3082 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cyanbasu</title>
+<!-- CodeMirror: CDN preferred, vendor/ fallback for offline use -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"
+      onerror="this.onerror=null;this.href='vendor/codemirror.min.css'">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"
+      onerror="this.onerror=null;this.href='vendor/dracula.min.css'">
+<script>
+// Load CodeMirror: CDN first, vendor fallback, then graceful no-op
+(function(){
+  function loadScript(src, cb) {
+    var s = document.createElement('script'); s.src = src;
+    s.onload = cb; s.onerror = cb; document.head.appendChild(s);
+  }
+  function loadCSS(href) {
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href;
+    document.head.appendChild(l);
+  }
+  var CDN_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/';
+  var LOCAL_BASE = 'vendor/';
+  loadScript(CDN_BASE + 'codemirror.min.js', function() {
+    if (typeof CodeMirror === 'undefined') {
+      loadScript(LOCAL_BASE + 'codemirror.min.js', function() {
+        if (typeof CodeMirror !== 'undefined') {
+          loadCSS(LOCAL_BASE + 'codemirror.min.css');
+          loadCSS(LOCAL_BASE + 'dracula.min.css');
+          loadScript(LOCAL_BASE + 'xml.min.js', function(){});
+        }
+        window.__cmReady = true; document.dispatchEvent(new Event('cmready'));
+      });
+    } else {
+      loadScript(CDN_BASE + 'mode/xml/xml.min.js', function(){});
+      window.__cmReady = true; document.dispatchEvent(new Event('cmready'));
+    }
+  });
+})();
+</script>
+<style>
+/* ─── Reset ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 12px; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; font-size: inherit; }
+input[type=number], input[type=text] { font-family: inherit; font-size: inherit; }
+
+/* ─── Themes ─── */
+[data-theme="light"] {
+  --bg0: #f0f2f5;
+  --bg1: #ffffff;
+  --bg2: #f8f9fb;
+  --bg3: #e8eaed;
+  --border: #d1d5db;
+  --text: #1f2937;
+  --text2: #6b7280;
+  --text3: #9ca3af;
+  --accent: #6366f1;
+  --accent-h: #4f46e5;
+  --accent-t: rgba(99,102,241,0.12);
+  --danger: #ef4444;
+  --canvas-bg: #ffffff;
+  --shadow: 0 4px 24px rgba(0,0,0,0.12);
+}
+[data-theme="dark"] {
+  --bg0: #0f1117;
+  --bg1: #1a1d27;
+  --bg2: #13151f;
+  --bg3: #252836;
+  --border: #2d3148;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --accent: #818cf8;
+  --accent-h: #6366f1;
+  --accent-t: rgba(129,140,248,0.15);
+  --danger: #f87171;
+  --canvas-bg: #ffffff;
+  --shadow: 0 4px 24px rgba(0,0,0,0.5);
+}
+
+/* ─── Layout ─── */
+#app { display:flex; flex-direction:column; height:100vh; background:var(--bg0); color:var(--text); }
+
+/* Topbar */
+#topbar {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.app-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: -0.3px;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex-shrink:0; }
+.tb-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--text2);
+  background: transparent;
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.tb-btn:hover { background: var(--bg3); color: var(--text); }
+.tb-btn.active { background: var(--accent-t); color: var(--accent); }
+.tb-btn.icon-only { padding: 0 8px; }
+.tb-btn svg { width:16px; height:16px; flex-shrink:0; }
+.tb-btn.primary { background: var(--accent); color: #fff; }
+.tb-btn.primary:hover { background: var(--accent-h); }
+#zoom-display {
+  font-size: 11px;
+  color: var(--text2);
+  min-width: 44px;
+  text-align: center;
+  padding: 0 4px;
+}
+.spacer { flex: 1; }
+
+/* Workspace */
+#workspace { display: flex; flex: 1; overflow: hidden; }
+
+/* Toolbox */
+#toolbox {
+  width: 52px;
+  background: var(--bg1);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+.tool-btn {
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  color: var(--text2);
+  position: relative;
+  transition: background 0.12s, color 0.12s;
+  flex-shrink: 0;
+}
+.tool-btn:hover { background: var(--bg3); color: var(--text); }
+.tool-btn.active { background: var(--accent-t); color: var(--accent); }
+.tool-btn svg { width: 20px; height: 20px; }
+.tool-sep { width: 28px; height: 1px; background: var(--border); margin: 4px 0; }
+.tool-key {
+  position: absolute;
+  bottom: 2px; right: 5px;
+  font-size: 8px;
+  color: var(--text3);
+  line-height: 1;
+}
+
+/* Canvas area */
+#canvas-scroll {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg0);
+  position: relative;
+}
+#canvas-container {
+  position: relative;
+  display: inline-block;
+  margin: 24px;
+}
+#svg-canvas {
+  display: block;
+  box-shadow: var(--shadow);
+  background: white;
+}
+#handles-layer {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.handle {
+  position: absolute;
+  width: 8px; height: 8px;
+  background: white;
+  border: 1.5px solid var(--accent);
+  border-radius: 1px;
+  pointer-events: all;
+  transform: translate(-50%, -50%);
+}
+.handle:hover { background: var(--accent); }
+.handle.cp { border-radius: 50%; width: 7px; height: 7px; background: white; border-color: #f59e0b; }
+.handle.cp:hover { background: #f59e0b; }
+.handle.anchor { background: white; border-color: var(--accent); }
+.handle.anchor:hover { background: var(--accent-t); }
+.handle.anchor.selected { background: var(--accent); }
+
+/* Status bar */
+#statusbar {
+  height: 22px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg1);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text2);
+}
+#status-hint { flex: 1; color: var(--accent); }
+
+/* Right panel */
+#rightpanel {
+  width: 272px;
+  background: var(--bg1);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.panel-tab {
+  flex: 1;
+  height: 34px;
+  font-size: 12px;
+  color: var(--text2);
+  border-bottom: 2px solid transparent;
+  transition: color 0.12s, border-color 0.12s;
+}
+.panel-tab:hover { color: var(--text); }
+.panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { display: none; flex: 1; overflow-y: auto; }
+.tab-content.active { display: block; }
+
+/* Properties panel */
+#props-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+.props-inner { padding: 10px; }
+.prop-group { margin-bottom: 12px; }
+.prop-label { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.prop-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+.prop-name { font-size: 11px; color: var(--text2); width: 56px; flex-shrink: 0; }
+.prop-input {
+  flex: 1;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  outline: none;
+  min-width: 0;
+}
+.prop-input:focus { border-color: var(--accent); }
+.prop-color {
+  width: 26px; height: 26px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  padding: 2px;
+  background: var(--bg2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.prop-color-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+.color-swatch {
+  width: 26px; height: 26px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+.color-swatch input[type=color] {
+  position: absolute;
+  top: -4px; left: -4px;
+  width: 130%;
+  height: 130%;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  background: none;
+}
+.none-check { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+.none-check input { accent-color: var(--accent); cursor: pointer; }
+.no-sel-msg { padding: 20px; text-align: center; color: var(--text3); font-size: 12px; }
+.prop-range { flex: 1; accent-color: var(--accent); }
+
+/* Layers panel */
+.layers-inner { padding: 8px; }
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 2px;
+  transition: background 0.1s;
+}
+.layer-item:hover { background: var(--bg3); }
+.layer-item.selected { background: var(--accent-t); }
+.layer-icon { width: 16px; height: 16px; flex-shrink: 0; color: var(--text2); }
+.layer-name { flex: 1; font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-vis, .layer-lock {
+  width: 18px; height: 18px;
+  flex-shrink: 0;
+  color: var(--text3);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+  transition: color 0.1s;
+}
+.layer-vis:hover, .layer-lock:hover { color: var(--text); }
+.layer-vis svg, .layer-lock svg { width: 13px; height: 13px; }
+.layer-actions { display: flex; gap: 2px; flex-shrink: 0; }
+.layer-move {
+  width: 18px; height: 18px;
+  color: var(--text3);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+  transition: color 0.1s;
+}
+.layer-move:hover { color: var(--text); background: var(--bg3); }
+.layer-move svg { width: 11px; height: 11px; }
+
+/* Code section */
+#code-section {
+  height: 42%;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.code-toolbar {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.code-title { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; flex: 1; }
+.code-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text2);
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  transition: background 0.12s, color 0.12s;
+}
+.code-btn:hover { background: var(--bg3); color: var(--text); }
+.code-btn.copied { color: #22c55e; border-color: #22c55e; }
+#cm-wrapper { flex: 1; overflow: hidden; }
+#cm-wrapper .CodeMirror { height: 100%; font-size: 11px; font-family: 'Fira Code', 'Cascadia Code', monospace; }
+
+/* Modal */
+#modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+.modal-box {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  width: 480px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+.modal-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.modal-textarea {
+  flex: 1;
+  min-height: 200px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px;
+  font-family: monospace;
+  font-size: 11px;
+  resize: none;
+  outline: none;
+}
+.modal-textarea:focus { border-color: var(--accent); }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+.modal-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 7px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text2);
+  transition: background 0.12s;
+}
+.modal-btn:hover { background: var(--bg3); color: var(--text); }
+.modal-btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.modal-btn.primary:hover { background: var(--accent-h); }
+
+/* Canvas cursors */
+#svg-canvas.tool-select  { cursor: default; }
+#svg-canvas.tool-rect    { cursor: crosshair; }
+#svg-canvas.tool-ellipse { cursor: crosshair; }
+#svg-canvas.tool-line    { cursor: crosshair; }
+#svg-canvas.tool-path    { cursor: crosshair; }
+#svg-canvas.tool-move    { cursor: move; }
+#svg-canvas.tool-pan     { cursor: grab; }
+#svg-canvas.tool-pan.panning { cursor: grabbing; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Top bar -->
+  <header id="topbar">
+    <span class="app-title">cyanbasu</span>
+    <div class="sep"></div>
+    <button class="tb-btn icon-only" id="btn-undo" title="Undo (Ctrl+Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 2.63-6.36L3 9.5"/></svg>
+    </button>
+    <button class="tb-btn icon-only" id="btn-redo" title="Redo (Ctrl+Y)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M21 13a9 9 0 1 1-2.63-6.36L21 9.5"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tb-btn active" id="btn-snap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+      <span id="snap-label"></span>
+    </button>
+    <div class="sep"></div>
+    <button class="tb-btn icon-only" id="btn-zoom-out">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M8 11h6"/></svg>
+    </button>
+    <span id="zoom-display">100%</span>
+    <button class="tb-btn icon-only" id="btn-zoom-in">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></svg>
+    </button>
+    <button class="tb-btn icon-only" id="btn-zoom-reset" title="Reset Zoom">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><path d="M8 11l3-3 3 3M11 8v6"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tb-btn primary" id="btn-export">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span id="export-label"></span>
+    </button>
+    <div class="spacer"></div>
+    <button class="tb-btn" id="btn-lang" title="Switch Language"></button>
+    <button class="tb-btn icon-only" id="btn-dark" title="Toggle Dark Mode">
+      <svg id="dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+
+  <!-- Workspace -->
+  <div id="workspace">
+
+    <!-- Tool sidebar -->
+    <aside id="toolbox">
+      <button class="tool-btn active" data-tool="select" id="tool-select">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 10-7 2-3 7z"/></svg>
+        <span class="tool-key">V</span>
+      </button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" data-tool="rect" id="tool-rect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>
+        <span class="tool-key">R</span>
+      </button>
+      <button class="tool-btn" data-tool="ellipse" id="tool-ellipse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg>
+        <span class="tool-key">E</span>
+      </button>
+      <button class="tool-btn" data-tool="line" id="tool-line">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+        <span class="tool-key">L</span>
+      </button>
+      <button class="tool-btn" data-tool="path" id="tool-path">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20 C8 3, 16 21, 21 4"/></svg>
+        <span class="tool-key">P</span>
+      </button>
+      <button class="tool-btn" data-tool="pan" id="tool-pan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 11V8a2 2 0 0 0-4 0v3M14 8V6a2 2 0 0 0-4 0v5M10 7a2 2 0 0 0-4 0v6"/><path d="M6 13v2a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-5"/></svg>
+        <span class="tool-key">H</span>
+      </button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" id="tool-delete" title="Delete (Del)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </button>
+    </aside>
+
+    <!-- Canvas -->
+    <div id="canvas-scroll">
+      <div id="canvas-container">
+        <svg id="svg-canvas" class="tool-select" xmlns="http://www.w3.org/2000/svg"
+             width="800" height="600" viewBox="0 0 800 600">
+          <defs>
+            <pattern id="grid-sm" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
+            </pattern>
+            <pattern id="grid-lg" width="100" height="100" patternUnits="userSpaceOnUse">
+              <rect width="100" height="100" fill="url(#grid-sm)"/>
+              <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d1d5db" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect id="canvas-bg" width="800" height="600" fill="white"/>
+          <rect id="canvas-grid" width="800" height="600" fill="url(#grid-lg)" opacity="0.8"/>
+          <g id="shapes-layer"></g>
+          <g id="preview-layer"></g>
+        </svg>
+        <div id="handles-layer">
+          <svg id="handle-lines-svg" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;"></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <aside id="rightpanel">
+      <div id="props-section">
+        <div class="panel-tabs">
+          <button class="panel-tab active" data-tab="properties" id="tab-props-btn"></button>
+          <button class="panel-tab" data-tab="layers" id="tab-layers-btn"></button>
+        </div>
+        <div class="tab-content active" id="tab-properties">
+          <div id="no-sel-msg" class="no-sel-msg"></div>
+          <div id="props-form" style="display:none;">
+            <div class="props-inner">
+              <!-- Fill -->
+              <div class="prop-group">
+                <div class="prop-label" id="label-fill"></div>
+                <div class="prop-color-row">
+                  <div class="color-swatch" id="fill-swatch"><input type="color" id="fill-color"></div>
+                  <input class="prop-input" type="text" id="fill-hex" maxlength="7" style="width:70px;flex:none;">
+                  <label class="none-check"><input type="checkbox" id="fill-none"><span id="label-none-fill"></span></label>
+                </div>
+              </div>
+              <!-- Stroke -->
+              <div class="prop-group">
+                <div class="prop-label" id="label-stroke"></div>
+                <div class="prop-color-row">
+                  <div class="color-swatch" id="stroke-swatch"><input type="color" id="stroke-color"></div>
+                  <input class="prop-input" type="text" id="stroke-hex" maxlength="7" style="width:70px;flex:none;">
+                  <label class="none-check"><input type="checkbox" id="stroke-none"><span id="label-none-stroke"></span></label>
+                </div>
+                <div class="prop-row">
+                  <span class="prop-name" id="label-sw"></span>
+                  <input class="prop-range" type="range" id="stroke-width-range" min="0" max="20" step="0.5">
+                  <input class="prop-input" type="number" id="stroke-width" min="0" max="100" step="0.5" style="width:48px;flex:none;">
+                </div>
+              </div>
+              <!-- Opacity -->
+              <div class="prop-group">
+                <div class="prop-label" id="label-opacity"></div>
+                <div class="prop-row">
+                  <input class="prop-range" type="range" id="opacity-range" min="0" max="1" step="0.01">
+                  <input class="prop-input" type="number" id="opacity-val" min="0" max="1" step="0.01" style="width:48px;flex:none;">
+                </div>
+              </div>
+              <!-- Geometry -->
+              <div class="prop-group" id="geo-group">
+                <div class="prop-label" id="label-geo"></div>
+                <div id="geo-fields"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-layers">
+          <div class="layers-inner" id="layers-list"></div>
+        </div>
+      </div>
+
+      <!-- Code panel -->
+      <div id="code-section">
+        <div class="code-toolbar">
+          <span class="code-title" id="code-title-label"></span>
+          <button class="code-btn" id="btn-copy" title="Copy SVG"></button>
+          <button class="code-btn" id="btn-import" title="Import SVG"></button>
+        </div>
+        <div id="cm-wrapper"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    <span id="status-hint"></span>
+    <span id="status-xy"></span>
+    <span id="status-shape-count"></span>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div id="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title"></div>
+    <textarea class="modal-textarea" id="import-textarea" spellcheck="false"></textarea>
+    <div class="modal-footer">
+      <button class="modal-btn" id="modal-cancel"></button>
+      <button class="modal-btn primary" id="modal-confirm"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════════════════════ */
+const CANVAS_W = 800, CANVAS_H = 600;
+const GRID_SIZE = 20;
+const HANDLE_R = 4; // handle half-size for hit detection
+const ZOOM_MIN = 0.1, ZOOM_MAX = 10;
+const HISTORY_MAX = 60;
+
+/* ═══════════════════════════════════════════════════════
+   i18n
+═══════════════════════════════════════════════════════ */
+const LANG = {
+  'zh-TW': {
+    appTitle: 'cyanbasu',
+    snapOn: '格線對齊', exportBtn: '匯出 SVG',
+    langToggle: 'EN',
+    tabProps: '屬性', tabLayers: '圖層',
+    labelFill: '填色', labelStroke: '外框', labelSW: '寬度',
+    labelOpacity: '不透明', labelGeo: '幾何',
+    noneLabel: '無',
+    noSel: '請選取物件',
+    codeTitle: 'SVG 程式碼',
+    copyBtn: '複製', importBtn: '匯入',
+    copyDone: '已複製',
+    modalTitle: '匯入 SVG',
+    modalCancel: '取消', modalConfirm: '匯入',
+    modalPlaceholder: '貼上 SVG 原始碼…',
+    shapeNames: { rect: '矩形', ellipse: '橢圓', line: '直線', path: '路徑' },
+    hint: {
+      select: '點按選取・拖曳移動・空白處拖曳框選',
+      rect:   '拖曳繪製矩形・按住 Shift 畫正方形',
+      ellipse:'拖曳繪製橢圓・按住 Shift 畫圓',
+      line:   '點按兩點繪製直線',
+      path:   '點按新增錨點・拖曳建立貝茲曲線・點起點封閉・雙擊結束',
+      drawing:'點按下一個點…點起點封閉・雙擊結束路徑',
+      pan:    '拖曳移動畫布・按住 Space 暫時使用',
+    },
+    statusShapes: (n) => `${n} 個物件`,
+  },
+  'en-GB': {
+    appTitle: 'cyanbasu',
+    snapOn: 'Snap to Grid', exportBtn: 'Export SVG',
+    langToggle: '中',
+    tabProps: 'Properties', tabLayers: 'Layers',
+    labelFill: 'Fill', labelStroke: 'Stroke', labelSW: 'Width',
+    labelOpacity: 'Opacity', labelGeo: 'Geometry',
+    noneLabel: 'None',
+    noSel: 'No selection',
+    codeTitle: 'SVG Code',
+    copyBtn: 'Copy', importBtn: 'Import',
+    copyDone: 'Copied!',
+    modalTitle: 'Import SVG',
+    modalCancel: 'Cancel', modalConfirm: 'Import',
+    modalPlaceholder: 'Paste SVG code here…',
+    shapeNames: { rect: 'Rect', ellipse: 'Ellipse', line: 'Line', path: 'Path' },
+    hint: {
+      select: 'Click to select · Drag to move · Drag blank area to marquee-select',
+      rect:   'Drag to draw rectangle · Shift for square',
+      ellipse:'Drag to draw ellipse · Shift for circle',
+      line:   'Click two points to draw a line',
+      path:   'Click to add anchors · Drag for curves · Click start to close · Double-click to end',
+      drawing:'Click next point… click start to close · double-click to end',
+      pan:    'Drag to pan canvas · Hold Space to pan temporarily',
+    },
+    statusShapes: (n) => `${n} shape${n === 1 ? '' : 's'}`,
+  },
+};
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+const state = {
+  shapes: [],
+  selectedIds: [],
+  tool: 'select',
+  zoom: 1,
+  snapToGrid: true,   // 2026-11-13 user: grid snap on by default
+  darkMode: false,
+  lang: 'zh-TW',
+  defaultFill: '#6366f1',
+  defaultStroke: 'none',
+  defaultStrokeWidth: 1,
+  counts: { rect: 0, ellipse: 0, line: 0, path: 0 },
+  history: [],
+  histIdx: -1,
+};
+
+// transient drawing state
+let drw = { active: false, tool: null, x0: 0, y0: 0, x1: 0, y1: 0, shiftKey: false };
+let pathDrw = { active: false, nodes: [], mouseX: 0, mouseY: 0, dragIdx: -1, dragging: false };
+let lineDrw = { active: false, x1: 0, y1: 0 };
+let selDrw = { active: false, type: null, x0: 0, y0: 0, origShapes: null, handleInfo: null, marqX1: 0, marqY1: 0 };
+let panDrw = { active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 };
+let prevTool = null; // for Space-bar temporary pan
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════ */
+function t(key, ...a) {
+  const d = LANG[state.lang] || LANG['zh-TW'];
+  if (typeof d[key] === 'function') return d[key](...a);
+  return d[key] ?? key;
+}
+
+function genId() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+function snap(v) { return state.snapToGrid ? Math.round(v / GRID_SIZE) * GRID_SIZE : v; }
+function snapPt(x, y) { return { x: snap(x), y: snap(y) }; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function r2(v) { return +v.toFixed(2); }
+
+function getSVGPt(e) {
+  const svg = document.getElementById('svg-canvas');
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  const s = p.matrixTransform(svg.getScreenCTM().inverse());
+  return { x: s.x, y: s.y };
+}
+function getSnapSVGPt(e) { const p = getSVGPt(e); return snapPt(p.x, p.y); }
+
+function getShape(id) { return state.shapes.find(s => s.id === id); }
+function getSelected() { return state.shapes.filter(s => state.selectedIds.includes(s.id)); }
+
+function distToSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1);
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function svgToScreen(sx, sy) {
+  return { x: sx * state.zoom, y: sy * state.zoom };
+}
+
+/* ═══════════════════════════════════════════════════════
+   HISTORY
+═══════════════════════════════════════════════════════ */
+function pushHistory() {
+  const snap = JSON.stringify({ shapes: state.shapes, counts: state.counts });
+  state.history = state.history.slice(0, state.histIdx + 1);
+  state.history.push(snap);
+  if (state.history.length > HISTORY_MAX) { state.history.shift(); }
+  else { state.histIdx++; }
+  updateUndoRedo();
+}
+function undo() {
+  if (state.histIdx <= 0) return;
+  state.histIdx--;
+  const s = JSON.parse(state.history[state.histIdx]);
+  state.shapes = s.shapes; state.counts = s.counts;
+  state.selectedIds = [];
+  renderAll();
+}
+function redo() {
+  if (state.histIdx >= state.history.length - 1) return;
+  state.histIdx++;
+  const s = JSON.parse(state.history[state.histIdx]);
+  state.shapes = s.shapes; state.counts = s.counts;
+  state.selectedIds = [];
+  renderAll();
+}
+function updateUndoRedo() {
+  document.getElementById('btn-undo').style.opacity = state.histIdx > 0 ? '1' : '0.35';
+  document.getElementById('btn-redo').style.opacity = state.histIdx < state.history.length - 1 ? '1' : '0.35';
+}
+
+/* ═══════════════════════════════════════════════════════
+   PATH HELPERS
+═══════════════════════════════════════════════════════ */
+function pathNodesToD(nodes, closed) {
+  if (!nodes || nodes.length === 0) return '';
+  let d = `M ${r2(nodes[0].x)} ${r2(nodes[0].y)}`;
+  for (let i = 1; i < nodes.length; i++) {
+    const prev = nodes[i - 1], curr = nodes[i];
+    const hasCox = prev.cox != null, hasCix = curr.cix != null;
+    if (hasCox || hasCix) {
+      const c1x = hasCox ? prev.cox : prev.x, c1y = hasCox ? prev.coy : prev.y;
+      const c2x = hasCix ? curr.cix : curr.x, c2y = hasCix ? curr.ciy : curr.y;
+      d += ` C ${r2(c1x)} ${r2(c1y)} ${r2(c2x)} ${r2(c2y)} ${r2(curr.x)} ${r2(curr.y)}`;
+    } else {
+      d += ` L ${r2(curr.x)} ${r2(curr.y)}`;
+    }
+  }
+  if (closed) d += ' Z';
+  return d;
+}
+
+function parseSVGPathD(d) {
+  if (!d) return [];
+  const nodes = [];
+  const tokens = d.trim().match(/[MmLlCcQqZzHhVvSsTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?/g) || [];
+  let i = 0, cx = 0, cy = 0, cmd = 'M';
+  const rn = () => parseFloat(tokens[i++] || '0');
+  const rp = () => { const x = rn(), y = rn(); return { x, y }; };
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (/[MmLlCcQqZzHhVvSsTt]/.test(tok)) { cmd = tok; i++; continue; }
+    switch (cmd) {
+      case 'M': { const p = rp(); cx = p.x; cy = p.y; nodes.push({ x: cx, y: cy }); cmd = 'L'; break; }
+      case 'm': { const p = rp(); cx += p.x; cy += p.y; nodes.push({ x: cx, y: cy }); cmd = 'l'; break; }
+      case 'L': { const p = rp(); cx = p.x; cy = p.y; nodes.push({ x: cx, y: cy }); break; }
+      case 'l': { const p = rp(); cx += p.x; cy += p.y; nodes.push({ x: cx, y: cy }); break; }
+      case 'H': { cx = rn(); nodes.push({ x: cx, y: cy }); break; }
+      case 'h': { cx += rn(); nodes.push({ x: cx, y: cy }); break; }
+      case 'V': { cy = rn(); nodes.push({ x: cx, y: cy }); break; }
+      case 'v': { cy += rn(); nodes.push({ x: cx, y: cy }); break; }
+      case 'C': {
+        const cp1 = rp(), cp2 = rp(), ep = rp();
+        if (nodes.length > 0) { const pr = nodes[nodes.length - 1]; pr.cox = cp1.x; pr.coy = cp1.y; }
+        cx = ep.x; cy = ep.y;
+        nodes.push({ x: cx, y: cy, cix: cp2.x, ciy: cp2.y });
+        break;
+      }
+      case 'c': {
+        const c1x = cx + rn(), c1y = cy + rn(), c2x = cx + rn(), c2y = cy + rn(), ex = cx + rn(), ey = cy + rn();
+        if (nodes.length > 0) { const pr = nodes[nodes.length - 1]; pr.cox = c1x; pr.coy = c1y; }
+        cx = ex; cy = ey;
+        nodes.push({ x: cx, y: cy, cix: c2x, ciy: c2y });
+        break;
+      }
+      case 'Q': {
+        const cp = rp(), ep = rp();
+        if (nodes.length > 0) { const pr = nodes[nodes.length - 1]; pr.cox = pr.x + 2/3 * (cp.x - pr.x); pr.coy = pr.y + 2/3 * (cp.y - pr.y); }
+        cx = ep.x; cy = ep.y;
+        nodes.push({ x: cx, y: cy, cix: ep.x + 2/3 * (cp.x - ep.x), ciy: ep.y + 2/3 * (cp.y - ep.y) });
+        break;
+      }
+      case 'q': {
+        const cpx = cx + rn(), cpy = cy + rn(), ex = cx + rn(), ey = cy + rn();
+        if (nodes.length > 0) { const pr = nodes[nodes.length - 1]; pr.cox = pr.x + 2/3 * (cpx - pr.x); pr.coy = pr.y + 2/3 * (cpy - pr.y); }
+        cx = ex; cy = ey;
+        nodes.push({ x: cx, y: cy, cix: ex + 2/3 * (cpx - ex), ciy: ey + 2/3 * (cpy - ey) });
+        break;
+      }
+      case 'Z': case 'z': break;
+      default: i++; break;
+    }
+  }
+  return nodes;
+}
+
+/* ═══════════════════════════════════════════════════════
+   SHAPE → SVG STRING
+═══════════════════════════════════════════════════════ */
+function shapeAttrs(sh) {
+  const fill = sh.fill === 'none' ? 'none' : sh.fill;
+  const stroke = sh.stroke === 'none' ? 'none' : sh.stroke;
+  let s = `fill="${fill}"`;
+  if (stroke !== 'none') s += ` stroke="${stroke}" stroke-width="${sh.strokeWidth}"`;
+  if (sh.opacity < 1) s += ` opacity="${r2(sh.opacity)}"`;
+  return s;
+}
+function shapeToSVGLine(sh) {
+  const a = shapeAttrs(sh);
+  switch (sh.type) {
+    case 'rect':
+      return `<rect x="${r2(sh.x)}" y="${r2(sh.y)}" width="${r2(sh.width)}" height="${r2(sh.height)}" ${a}/>`;
+    case 'ellipse':
+      return `<ellipse cx="${r2(sh.cx)}" cy="${r2(sh.cy)}" rx="${r2(sh.rx)}" ry="${r2(sh.ry)}" ${a}/>`;
+    case 'line':
+      return `<line x1="${r2(sh.x1)}" y1="${r2(sh.y1)}" x2="${r2(sh.x2)}" y2="${r2(sh.y2)}" stroke="${sh.stroke === 'none' ? '#000' : sh.stroke}" stroke-width="${sh.strokeWidth}"${sh.opacity < 1 ? ` opacity="${r2(sh.opacity)}"` : ''}/>`;
+    case 'path':
+      return `<path d="${pathNodesToD(sh.nodes, sh.closed)}" ${a}/>`;
+  }
+  return '';
+}
+function generateSVG() {
+  const visibleShapes = state.shapes.filter(s => s.visible);
+  const inner = visibleShapes.map(s => '  ' + shapeToSVGLine(s)).join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_W}" height="${CANVAS_H}" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}">\n${inner}\n</svg>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   SVG ELEMENT CREATION
+═══════════════════════════════════════════════════════ */
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function applyShapeToEl(el, sh) {
+  el.setAttribute('fill', sh.fill === 'none' ? 'none' : sh.fill);
+  el.setAttribute('stroke', sh.stroke === 'none' ? 'none' : sh.stroke);
+  el.setAttribute('stroke-width', sh.strokeWidth);
+  el.setAttribute('opacity', sh.opacity);
+  switch (sh.type) {
+    case 'rect':
+      el.setAttribute('x', r2(sh.x)); el.setAttribute('y', r2(sh.y));
+      el.setAttribute('width', r2(Math.max(0, sh.width))); el.setAttribute('height', r2(Math.max(0, sh.height)));
+      break;
+    case 'ellipse':
+      el.setAttribute('cx', r2(sh.cx)); el.setAttribute('cy', r2(sh.cy));
+      el.setAttribute('rx', r2(Math.max(0, sh.rx))); el.setAttribute('ry', r2(Math.max(0, sh.ry)));
+      break;
+    case 'line':
+      el.setAttribute('x1', r2(sh.x1)); el.setAttribute('y1', r2(sh.y1));
+      el.setAttribute('x2', r2(sh.x2)); el.setAttribute('y2', r2(sh.y2));
+      if (sh.stroke === 'none') { el.setAttribute('stroke', '#000'); }
+      break;
+    case 'path':
+      el.setAttribute('d', pathNodesToD(sh.nodes, sh.closed));
+      break;
+  }
+}
+function makeShapeEl(sh) {
+  const tag = sh.type === 'path' ? 'path' :
+              sh.type === 'ellipse' ? 'ellipse' :
+              sh.type === 'line' ? 'line' : 'rect';
+  const el = svgEl(tag);
+  el.setAttribute('data-id', sh.id);
+  el.style.cursor = 'pointer';
+  applyShapeToEl(el, sh);
+  return el;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER CANVAS
+═══════════════════════════════════════════════════════ */
+function renderCanvas() {
+  const layer = document.getElementById('shapes-layer');
+  // Diff: update or create elements
+  const existing = {};
+  layer.querySelectorAll('[data-id]').forEach(el => existing[el.getAttribute('data-id')] = el);
+
+  const seen = new Set();
+  for (const sh of state.shapes) {
+    seen.add(sh.id);
+    if (!sh.visible) { if (existing[sh.id]) existing[sh.id].style.display = 'none'; continue; }
+    if (existing[sh.id]) {
+      existing[sh.id].style.display = '';
+      applyShapeToEl(existing[sh.id], sh);
+    } else {
+      layer.appendChild(makeShapeEl(sh));
+    }
+  }
+  // Remove deleted
+  for (const [id, el] of Object.entries(existing)) {
+    if (!seen.has(id)) el.remove();
+  }
+  // Re-order DOM to match state.shapes order
+  state.shapes.forEach(sh => { const el = layer.querySelector(`[data-id="${sh.id}"]`); if (el) layer.appendChild(el); });
+}
+
+/* ═══════════════════════════════════════════════════════
+   SELECTION OUTLINE & HANDLES
+═══════════════════════════════════════════════════════ */
+function getShapeBBox(sh) {
+  switch (sh.type) {
+    case 'rect': return { x: sh.x, y: sh.y, w: sh.width, h: sh.height };
+    case 'ellipse': return { x: sh.cx - sh.rx, y: sh.cy - sh.ry, w: sh.rx * 2, h: sh.ry * 2 };
+    case 'line': {
+      const x = Math.min(sh.x1, sh.x2), y = Math.min(sh.y1, sh.y2);
+      return { x, y, w: Math.abs(sh.x2 - sh.x1), h: Math.abs(sh.y2 - sh.y1) };
+    }
+    case 'path': {
+      if (!sh.nodes || sh.nodes.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+      const xs = sh.nodes.map(n => n.x), ys = sh.nodes.map(n => n.y);
+      const x1 = Math.min(...xs), y1 = Math.min(...ys);
+      return { x: x1, y: y1, w: Math.max(...xs) - x1, h: Math.max(...ys) - y1 };
+    }
+  }
+  return { x: 0, y: 0, w: 0, h: 0 };
+}
+
+function renderHandles() {
+  const previewLayer = document.getElementById('preview-layer');
+  const handlesDiv = document.getElementById('handles-layer');
+  const linesSVG = document.getElementById('handle-lines-svg');
+  previewLayer.innerHTML = '';
+  // Keep handle-lines-svg but clear other children
+  const oldHandles = handlesDiv.querySelectorAll('.handle');
+  oldHandles.forEach(h => h.remove());
+  linesSVG.innerHTML = '';
+
+  if (state.selectedIds.length === 0) return;
+
+  const sel = getSelected();
+  if (sel.length === 0) return;
+
+  // Draw selection outline(s)
+  for (const sh of sel) {
+    drawSelectionOutline(sh, previewLayer);
+  }
+
+  // If exactly one shape selected, draw resize handles
+  if (sel.length === 1) {
+    const sh = sel[0];
+    if (sh.type === 'path') {
+      renderPathHandles(sh, handlesDiv, linesSVG);
+    } else {
+      renderBBoxHandles(sh, handlesDiv);
+    }
+  } else {
+    // Multi-select: show combined bbox handle (move only, no resize)
+    // just the outline is enough
+  }
+}
+
+function drawSelectionOutline(sh, layer) {
+  const bb = getShapeBBox(sh);
+  const margin = 4 / state.zoom;
+  const rect = svgEl('rect', {
+    x: bb.x - margin, y: bb.y - margin,
+    width: bb.w + margin * 2, height: bb.h + margin * 2,
+    fill: 'none', stroke: '#6366f1', 'stroke-width': 1 / state.zoom,
+    'stroke-dasharray': `${4 / state.zoom},${3 / state.zoom}`,
+    'pointer-events': 'none',
+  });
+  layer.appendChild(rect);
+}
+
+const HANDLE_TYPES = ['nw','n','ne','e','se','s','sw','w'];
+const HANDLE_CURSORS = { nw:'nw-resize', n:'n-resize', ne:'ne-resize', e:'e-resize', se:'se-resize', s:'s-resize', sw:'sw-resize', w:'w-resize' };
+
+function renderBBoxHandles(sh, container) {
+  const bb = getShapeBBox(sh);
+  const pts = {
+    nw: { x: bb.x,            y: bb.y },
+    n:  { x: bb.x + bb.w / 2, y: bb.y },
+    ne: { x: bb.x + bb.w,     y: bb.y },
+    e:  { x: bb.x + bb.w,     y: bb.y + bb.h / 2 },
+    se: { x: bb.x + bb.w,     y: bb.y + bb.h },
+    s:  { x: bb.x + bb.w / 2, y: bb.y + bb.h },
+    sw: { x: bb.x,            y: bb.y + bb.h },
+    w:  { x: bb.x,            y: bb.y + bb.h / 2 },
+  };
+  for (const type of HANDLE_TYPES) {
+    const { x, y } = svgToScreen(pts[type].x, pts[type].y);
+    const el = document.createElement('div');
+    el.className = 'handle';
+    el.dataset.handle = type;
+    el.style.cssText = `left:${x}px;top:${y}px;cursor:${HANDLE_CURSORS[type]};`;
+    container.appendChild(el);
+  }
+}
+
+function renderPathHandles(sh, container, linesSVG) {
+  // For each node: anchor handle + optional CP handles
+  sh.nodes.forEach((node, i) => {
+    // Incoming CP
+    if (node.cix != null) {
+      const sp = svgToScreen(node.cix, node.ciy);
+      const ap = svgToScreen(node.x, node.y);
+      // Dashed line
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', ap.x); line.setAttribute('y1', ap.y);
+      line.setAttribute('x2', sp.x); line.setAttribute('y2', sp.y);
+      line.setAttribute('stroke', '#f59e0b'); line.setAttribute('stroke-width', '1');
+      line.setAttribute('stroke-dasharray', '3,2'); line.setAttribute('pointer-events', 'none');
+      linesSVG.appendChild(line);
+      const el = document.createElement('div');
+      el.className = 'handle cp';
+      el.dataset.handlePath = `cp-in-${i}`;
+      el.style.cssText = `left:${sp.x}px;top:${sp.y}px;cursor:move;`;
+      container.appendChild(el);
+    }
+    // Outgoing CP
+    if (node.cox != null) {
+      const sp = svgToScreen(node.cox, node.coy);
+      const ap = svgToScreen(node.x, node.y);
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', ap.x); line.setAttribute('y1', ap.y);
+      line.setAttribute('x2', sp.x); line.setAttribute('y2', sp.y);
+      line.setAttribute('stroke', '#f59e0b'); line.setAttribute('stroke-width', '1');
+      line.setAttribute('stroke-dasharray', '3,2'); line.setAttribute('pointer-events', 'none');
+      linesSVG.appendChild(line);
+      const el = document.createElement('div');
+      el.className = 'handle cp';
+      el.dataset.handlePath = `cp-out-${i}`;
+      el.style.cssText = `left:${sp.x}px;top:${sp.y}px;cursor:move;`;
+      container.appendChild(el);
+    }
+    // Anchor
+    const ap = svgToScreen(node.x, node.y);
+    const el = document.createElement('div');
+    el.className = 'handle anchor';
+    el.dataset.handlePath = `anchor-${i}`;
+    el.style.cssText = `left:${ap.x}px;top:${ap.y}px;cursor:move;`;
+    container.appendChild(el);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   PROPERTIES PANEL
+═══════════════════════════════════════════════════════ */
+let propSuppressUpdate = false;
+function renderProperties() {
+  const noSel = document.getElementById('no-sel-msg');
+  const form = document.getElementById('props-form');
+  const sel = getSelected();
+  if (sel.length === 0) {
+    noSel.style.display = ''; noSel.textContent = t('noSel');
+    form.style.display = 'none'; return;
+  }
+  noSel.style.display = 'none';
+  form.style.display = '';
+  const sh = sel[0]; // Show first selected shape
+  propSuppressUpdate = true;
+
+  // Fill
+  const fillNone = sh.fill === 'none';
+  document.getElementById('fill-none').checked = fillNone;
+  document.getElementById('fill-color').value = fillNone ? '#6366f1' : sh.fill;
+  document.getElementById('fill-hex').value = fillNone ? '' : sh.fill;
+  document.getElementById('fill-swatch').style.background = fillNone ? 'transparent' : sh.fill;
+  document.getElementById('fill-color').disabled = fillNone;
+
+  // Stroke
+  const strokeNone = sh.stroke === 'none';
+  document.getElementById('stroke-none').checked = strokeNone;
+  document.getElementById('stroke-color').value = strokeNone ? '#000000' : sh.stroke;
+  document.getElementById('stroke-hex').value = strokeNone ? '' : sh.stroke;
+  document.getElementById('stroke-swatch').style.background = strokeNone ? 'transparent' : sh.stroke;
+  document.getElementById('stroke-color').disabled = strokeNone;
+  document.getElementById('stroke-width').value = sh.strokeWidth;
+  document.getElementById('stroke-width-range').value = sh.strokeWidth;
+
+  // Opacity
+  document.getElementById('opacity-val').value = sh.opacity;
+  document.getElementById('opacity-range').value = sh.opacity;
+
+  // Geometry
+  renderGeoFields(sh);
+
+  propSuppressUpdate = false;
+}
+
+function renderGeoFields(sh) {
+  const geo = document.getElementById('geo-fields');
+  geo.innerHTML = '';
+  const fields = geoFieldsFor(sh);
+  for (const [label, key] of fields) {
+    const row = document.createElement('div');
+    row.className = 'prop-row';
+    row.innerHTML = `<span class="prop-name">${label}</span>
+      <input class="prop-input" type="number" data-geo="${key}" step="1" value="${r2(sh[key] ?? 0)}">`;
+    geo.appendChild(row);
+  }
+  // Wire up
+  geo.querySelectorAll('[data-geo]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      if (propSuppressUpdate) return;
+      const sel = getSelected();
+      if (!sel.length) return;
+      const sh = sel[0];
+      const key = inp.dataset.geo;
+      const val = parseFloat(inp.value) || 0;
+      applyGeoUpdate(sh, key, val);
+      pushHistory();
+      renderAll();
+    });
+  });
+}
+
+function geoFieldsFor(sh) {
+  switch (sh.type) {
+    case 'rect': return [['X', 'x'], ['Y', 'y'], ['W', 'width'], ['H', 'height']];
+    case 'ellipse': return [['CX', 'cx'], ['CY', 'cy'], ['RX', 'rx'], ['RY', 'ry']];
+    case 'line': return [['X1', 'x1'], ['Y1', 'y1'], ['X2', 'x2'], ['Y2', 'y2']];
+    case 'path': return [];
+  }
+  return [];
+}
+function applyGeoUpdate(sh, key, val) {
+  sh[key] = val;
+}
+
+/* ═══════════════════════════════════════════════════════
+   LAYERS PANEL
+═══════════════════════════════════════════════════════ */
+function renderLayers() {
+  const list = document.getElementById('layers-list');
+  list.innerHTML = '';
+  const shapes = [...state.shapes].reverse();
+  for (const sh of shapes) {
+    const item = document.createElement('div');
+    item.className = 'layer-item' + (state.selectedIds.includes(sh.id) ? ' selected' : '');
+    item.dataset.id = sh.id;
+    const icon = layerIcon(sh.type);
+    item.innerHTML = `
+      <span class="layer-icon">${icon}</span>
+      <span class="layer-name" title="${sh.name}">${sh.name}</span>
+      <span class="layer-vis" data-action="vis" title="${sh.visible ? 'Hide' : 'Show'}">${sh.visible ? eyeOpen() : eyeClosed()}</span>
+      <span class="layer-lock" data-action="lock" title="${sh.locked ? 'Unlock' : 'Lock'}">${sh.locked ? lockClosed() : lockOpen()}</span>
+      <span class="layer-actions">
+        <span class="layer-move" data-action="up" title="Move Up">${upArrow()}</span>
+        <span class="layer-move" data-action="down" title="Move Down">${downArrow()}</span>
+      </span>`;
+    item.addEventListener('click', (e) => {
+      const action = e.target.closest('[data-action]')?.dataset.action;
+      if (action === 'vis') { sh.visible = !sh.visible; renderAll(); return; }
+      if (action === 'lock') { sh.locked = !sh.locked; renderAll(); return; }
+      if (action === 'up') { moveShapeUp(sh.id); return; }
+      if (action === 'down') { moveShapeDown(sh.id); return; }
+      state.selectedIds = [sh.id];
+      renderHandles(); renderProperties(); renderLayers();
+    });
+    list.appendChild(item);
+  }
+}
+
+function moveShapeUp(id) {
+  const i = state.shapes.findIndex(s => s.id === id);
+  if (i < state.shapes.length - 1) {
+    [state.shapes[i], state.shapes[i + 1]] = [state.shapes[i + 1], state.shapes[i]];
+    pushHistory();
+    renderAll();
+  }
+}
+function moveShapeDown(id) {
+  const i = state.shapes.findIndex(s => s.id === id);
+  if (i > 0) {
+    [state.shapes[i], state.shapes[i - 1]] = [state.shapes[i - 1], state.shapes[i]];
+    pushHistory();
+    renderAll();
+  }
+}
+
+function layerIcon(type) {
+  const icons = {
+    rect: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="12" height="8" rx="1"/></svg>',
+    ellipse: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="8" rx="6" ry="4"/></svg>',
+    line: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="14" x2="14" y2="2"/></svg>',
+    path: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14 C5 2 11 14 14 2"/></svg>',
+  };
+  return icons[type] || icons.rect;
+}
+function eyeOpen() { return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 8s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>'; }
+function eyeClosed() { return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="2" x2="14" y2="14"/><path d="M6.5 6.5A2 2 0 0 0 9.5 9.5M4 4.5C2.5 5.7 1.5 7 1.5 8c0 0 2.5 5 6.5 5 1 0 2-.3 2.9-.7"/></svg>'; }
+function lockOpen() { return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="8" width="10" height="7" rx="1"/><path d="M5 8V5a3 3 0 0 1 5.8-1"/></svg>'; }
+function lockClosed() { return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="8" width="10" height="7" rx="1"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg>'; }
+function upArrow() { return '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 8 6 4 10 8"/></svg>'; }
+function downArrow() { return '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2 4 6 8 10 4"/></svg>'; }
+
+/* ═══════════════════════════════════════════════════════
+   CODE PANEL (CodeMirror or textarea fallback)
+═══════════════════════════════════════════════════════ */
+let cmEditor = null;
+function initCodeMirror() {
+  const wrapper = document.getElementById('cm-wrapper');
+  if (typeof CodeMirror !== 'undefined') {
+    try {
+      cmEditor = CodeMirror(wrapper, {
+        mode: 'xml',
+        theme: state.darkMode ? 'dracula' : 'default',
+        lineNumbers: true,
+        readOnly: true,
+        lineWrapping: false,
+        tabSize: 2,
+      });
+      return;
+    } catch (e) { /* fall through to textarea */ }
+  }
+  // Fallback: plain textarea
+  const ta = document.createElement('textarea');
+  ta.id = 'code-fallback-ta';
+  ta.readOnly = true;
+  ta.style.cssText = 'width:100%;height:100%;background:var(--bg2);color:var(--text);border:none;padding:8px;font-family:monospace;font-size:11px;resize:none;outline:none;';
+  wrapper.appendChild(ta);
+}
+function updateCodePanel() {
+  const code = generateSVG();
+  if (cmEditor) { cmEditor.setValue(code); return; }
+  const ta = document.getElementById('code-fallback-ta');
+  if (ta) ta.value = code;
+}
+function updateCodeTheme() {
+  if (!cmEditor) return;
+  cmEditor.setOption('theme', state.darkMode ? 'dracula' : 'default');
+}
+
+/* ═══════════════════════════════════════════════════════
+   IMPORT SVG
+═══════════════════════════════════════════════════════ */
+function importSVGFromString(svgStr) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgStr, 'image/svg+xml');
+  if (doc.querySelector('parsererror')) return false;
+  const svg = doc.querySelector('svg');
+  if (!svg) return false;
+
+  const newShapes = [];
+  for (const el of svg.children) {
+    const sh = domElToShape(el);
+    if (sh) newShapes.push(sh);
+  }
+  state.shapes = newShapes;
+  state.selectedIds = [];
+  pushHistory();
+  renderAll();
+  return true;
+}
+
+function domElToShape(el) {
+  const tag = el.tagName.toLowerCase();
+  const fill = el.getAttribute('fill') ?? '#6366f1';
+  const stroke = el.getAttribute('stroke') ?? 'none';
+  const sw = parseFloat(el.getAttribute('stroke-width') ?? '1');
+  const opacity = parseFloat(el.getAttribute('opacity') ?? '1');
+  const id = genId();
+  const N = t('shapeNames');
+
+  switch (tag) {
+    case 'rect': {
+      const rx = parseFloat(el.getAttribute('rx') || '0');
+      const ry = parseFloat(el.getAttribute('ry') || '0');
+      return { id, type: 'rect', name: `${N.rect} ${++state.counts.rect}`,
+        visible: true, locked: false, fill, stroke, strokeWidth: sw, opacity,
+        x: parseFloat(el.getAttribute('x') || '0'),
+        y: parseFloat(el.getAttribute('y') || '0'),
+        width: parseFloat(el.getAttribute('width') || '0'),
+        height: parseFloat(el.getAttribute('height') || '0'), rx, ry };
+    }
+    case 'ellipse':
+      return { id, type: 'ellipse', name: `${N.ellipse} ${++state.counts.ellipse}`,
+        visible: true, locked: false, fill, stroke, strokeWidth: sw, opacity,
+        cx: parseFloat(el.getAttribute('cx') || '0'),
+        cy: parseFloat(el.getAttribute('cy') || '0'),
+        rx: parseFloat(el.getAttribute('rx') || '0'),
+        ry: parseFloat(el.getAttribute('ry') || '0') };
+    case 'circle':
+      return { id, type: 'ellipse', name: `${N.ellipse} ${++state.counts.ellipse}`,
+        visible: true, locked: false, fill, stroke, strokeWidth: sw, opacity,
+        cx: parseFloat(el.getAttribute('cx') || '0'),
+        cy: parseFloat(el.getAttribute('cy') || '0'),
+        rx: parseFloat(el.getAttribute('r') || '0'),
+        ry: parseFloat(el.getAttribute('r') || '0') };
+    case 'line':
+      return { id, type: 'line', name: `${N.line} ${++state.counts.line}`,
+        visible: true, locked: false, fill: 'none',
+        stroke: stroke === 'none' ? '#1f2937' : stroke, strokeWidth: sw, opacity,
+        x1: parseFloat(el.getAttribute('x1') || '0'), y1: parseFloat(el.getAttribute('y1') || '0'),
+        x2: parseFloat(el.getAttribute('x2') || '0'), y2: parseFloat(el.getAttribute('y2') || '0') };
+    case 'polyline':
+    case 'polygon': {
+      const pts = (el.getAttribute('points') || '').trim().split(/[\s,]+/);
+      const nodes = [];
+      for (let i = 0; i + 1 < pts.length; i += 2)
+        nodes.push({ x: parseFloat(pts[i]), y: parseFloat(pts[i + 1]) });
+      return { id, type: 'path', name: `${N.path} ${++state.counts.path}`,
+        visible: true, locked: false, fill, stroke, strokeWidth: sw, opacity,
+        nodes, closed: tag === 'polygon' };
+    }
+    case 'path': {
+      const d = el.getAttribute('d') || '';
+      return { id, type: 'path', name: `${N.path} ${++state.counts.path}`,
+        visible: true, locked: false, fill, stroke, strokeWidth: sw, opacity,
+        nodes: parseSVGPathD(d), closed: /[Zz]/.test(d) };
+    }
+    default: return null;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   HIT TESTING
+═══════════════════════════════════════════════════════ */
+function hitTestShapes(svgX, svgY) {
+  const svg = document.getElementById('svg-canvas');
+  const pt = svg.createSVGPoint();
+  pt.x = svgX; pt.y = svgY;
+
+  for (let i = state.shapes.length - 1; i >= 0; i--) {
+    const sh = state.shapes[i];
+    if (!sh.visible || sh.locked) continue;
+    const el = svg.querySelector(`[data-id="${sh.id}"]`);
+    if (!el) continue;
+    try {
+      if (sh.type !== 'line' && el.isPointInFill && el.isPointInFill(pt)) return sh.id;
+      if (sh.type === 'line' && distToSeg(svgX, svgY, sh.x1, sh.y1, sh.x2, sh.y2) < 6 / state.zoom) return sh.id;
+      if (sh.stroke !== 'none' && el.isPointInStroke && el.isPointInStroke(pt)) return sh.id;
+    } catch {
+      const bb = getShapeBBox(sh);
+      if (svgX >= bb.x && svgX <= bb.x + bb.w && svgY >= bb.y && svgY <= bb.y + bb.h) return sh.id;
+    }
+  }
+  return null;
+}
+
+function hitTestHandle(clientX, clientY) {
+  // Check bbox resize handles
+  const hl = document.getElementById('handles-layer');
+  const handles = hl.querySelectorAll('.handle');
+  for (const h of handles) {
+    const r = h.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (Math.abs(clientX - cx) <= 8 && Math.abs(clientY - cy) <= 8) {
+      return { el: h, type: h.dataset.handle || '', pathHandle: h.dataset.handlePath || '' };
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESIZE HELPERS
+═══════════════════════════════════════════════════════ */
+function applyResize(sh, handleType, dx, dy) {
+  if (sh.type === 'rect') {
+    let { x, y, width, height } = sh;
+    if (handleType.includes('w')) { x += dx; width -= dx; }
+    if (handleType.includes('e')) { width += dx; }
+    if (handleType.includes('n')) { y += dy; height -= dy; }
+    if (handleType.includes('s')) { height += dy; }
+    if (width < 1) { if (handleType.includes('w')) x = x + width - 1; width = 1; }
+    if (height < 1) { if (handleType.includes('n')) y = y + height - 1; height = 1; }
+    sh.x = x; sh.y = y; sh.width = width; sh.height = height;
+  } else if (sh.type === 'ellipse') {
+    if (handleType === 'e' || handleType === 'w') sh.rx = Math.max(1, sh.rx + (handleType === 'e' ? dx : -dx) / 1);
+    if (handleType === 'n' || handleType === 's') sh.ry = Math.max(1, sh.ry + (handleType === 's' ? dy : -dy) / 1);
+    if (handleType === 'nw') { sh.rx = Math.max(1, sh.rx - dx); sh.ry = Math.max(1, sh.ry - dy); }
+    if (handleType === 'ne') { sh.rx = Math.max(1, sh.rx + dx); sh.ry = Math.max(1, sh.ry - dy); }
+    if (handleType === 'se') { sh.rx = Math.max(1, sh.rx + dx); sh.ry = Math.max(1, sh.ry + dy); }
+    if (handleType === 'sw') { sh.rx = Math.max(1, sh.rx - dx); sh.ry = Math.max(1, sh.ry + dy); }
+  } else if (sh.type === 'line') {
+    if (handleType === 'nw') { sh.x1 += dx; sh.y1 += dy; }
+    else { sh.x2 += dx; sh.y2 += dy; }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOOL: SELECT
+═══════════════════════════════════════════════════════ */
+function selectToolMouseDown(e, svgPt) {
+  const handle = hitTestHandle(e.clientX, e.clientY);
+
+  if (handle) {
+    // Start resize or path node drag
+    const sel = getSelected();
+    if (!sel.length) return;
+    const sh = sel[0];
+    selDrw.active = true;
+    selDrw.x0 = svgPt.x;
+    selDrw.y0 = svgPt.y;
+    selDrw.origShapes = JSON.parse(JSON.stringify(state.shapes));
+
+    if (handle.pathHandle) {
+      selDrw.type = 'path-handle';
+      selDrw.handleInfo = handle.pathHandle;
+    } else {
+      selDrw.type = 'resize';
+      selDrw.handleInfo = handle.type;
+    }
+    return;
+  }
+
+  const hitId = hitTestShapes(svgPt.x, svgPt.y);
+  if (hitId) {
+    const sh = getShape(hitId);
+    if (sh && sh.locked) return;
+    if (e.shiftKey) {
+      if (state.selectedIds.includes(hitId)) state.selectedIds = state.selectedIds.filter(id => id !== hitId);
+      else state.selectedIds.push(hitId);
+    } else {
+      state.selectedIds = [hitId];
+    }
+    selDrw.active = true;
+    selDrw.type = 'move';
+    selDrw.x0 = svgPt.x;
+    selDrw.y0 = svgPt.y;
+    selDrw.origShapes = JSON.parse(JSON.stringify(state.shapes));
+  } else {
+    // No shape hit → start marquee selection
+    if (!e.shiftKey) state.selectedIds = [];
+    selDrw.active = true;
+    selDrw.type   = 'marquee';
+    selDrw.x0     = svgPt.x;
+    selDrw.y0     = svgPt.y;
+    selDrw.marqX1 = svgPt.x;
+    selDrw.marqY1 = svgPt.y;
+  }
+  renderHandles(); renderProperties(); renderLayers();
+}
+
+function selectToolMouseMove(e, svgPt) {
+  if (!selDrw.active) return;
+
+  if (selDrw.type === 'marquee') {
+    selDrw.marqX1 = svgPt.x;
+    selDrw.marqY1 = svgPt.y;
+    renderMarquee();
+    return;
+  }
+
+  const dx = svgPt.x - selDrw.x0;
+  const dy = svgPt.y - selDrw.y0;
+
+  // Restore originals, then apply delta
+  state.shapes = JSON.parse(JSON.stringify(selDrw.origShapes));
+
+  if (selDrw.type === 'move') {
+    for (const sh of getSelected()) moveShape(sh, dx, dy);
+  } else if (selDrw.type === 'resize') {
+    const sel = getSelected();
+    if (sel.length === 1) applyResize(sel[0], selDrw.handleInfo, dx, dy);
+  } else if (selDrw.type === 'path-handle') {
+    const sel = getSelected();
+    if (sel.length === 1 && sel[0].type === 'path') {
+      applyPathHandleDrag(sel[0], selDrw.handleInfo, dx, dy);
+    }
+  }
+  renderCanvas(); renderHandles(); renderProperties();
+}
+
+function selectToolMouseUp(e) {
+  if (!selDrw.active) return;
+
+  if (selDrw.type === 'marquee') {
+    const rx = Math.min(selDrw.x0, selDrw.marqX1);
+    const ry = Math.min(selDrw.y0, selDrw.marqY1);
+    const rw = Math.abs(selDrw.marqX1 - selDrw.x0);
+    const rh = Math.abs(selDrw.marqY1 - selDrw.y0);
+    if (rw > 2 && rh > 2) {
+      // Loose (intersection): select any shape whose bbox overlaps the marquee
+      const hits = state.shapes.filter(sh => {
+        if (!sh.visible || sh.locked) return false;
+        const bb = getShapeBBox(sh);
+        return bb.x < rx + rw && bb.x + bb.w > rx &&
+               bb.y < ry + rh && bb.y + bb.h > ry;
+      });
+      const newIds = hits.map(s => s.id);
+      if (e && e.shiftKey) {
+        newIds.forEach(id => { if (!state.selectedIds.includes(id)) state.selectedIds.push(id); });
+      } else {
+        state.selectedIds = newIds;
+      }
+    }
+    // Clear marquee preview
+    const marqEl = document.getElementById('preview-layer').querySelector('#marquee-rect');
+    if (marqEl) marqEl.remove();
+    selDrw.active = false;
+    renderHandles(); renderProperties(); renderLayers();
+    return;
+  }
+
+  // Move / resize / path-handle: record history if changed
+  if (selDrw.type === 'move' || selDrw.type === 'resize' || selDrw.type === 'path-handle') {
+    if (JSON.stringify(state.shapes) !== JSON.stringify(selDrw.origShapes)) {
+      pushHistory();
+    }
+  }
+  selDrw.active = false;
+  updateCodePanel();
+  renderLayers();
+}
+
+function moveShape(sh, dx, dy) {
+  switch (sh.type) {
+    case 'rect': sh.x += dx; sh.y += dy; break;
+    case 'ellipse': sh.cx += dx; sh.cy += dy; break;
+    case 'line': sh.x1 += dx; sh.y1 += dy; sh.x2 += dx; sh.y2 += dy; break;
+    case 'path':
+      sh.nodes.forEach(n => {
+        n.x += dx; n.y += dy;
+        if (n.cix != null) { n.cix += dx; n.ciy += dy; }
+        if (n.cox != null) { n.cox += dx; n.coy += dy; }
+      });
+      break;
+  }
+}
+
+function applyPathHandleDrag(sh, handleStr, dx, dy) {
+  const parts = handleStr.split('-');
+  if (parts[0] === 'anchor') {
+    const i = parseInt(parts[1]);
+    const node = sh.nodes[i];
+    node.x += dx; node.y += dy;
+    if (node.cix != null) { node.cix += dx; node.ciy += dy; }
+    if (node.cox != null) { node.cox += dx; node.coy += dy; }
+  } else if (parts[0] === 'cp') {
+    const dir = parts[1]; // 'in' or 'out'
+    const i = parseInt(parts[2]);
+    const node = sh.nodes[i];
+    if (dir === 'in') { node.cix += dx; node.ciy += dy; }
+    else { node.cox += dx; node.coy += dy; }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOOL: RECT
+═══════════════════════════════════════════════════════ */
+function rectMouseDown(e, pt) {
+  drw.active = true; drw.x0 = pt.x; drw.y0 = pt.y;
+  drw.x1 = pt.x; drw.y1 = pt.y;
+}
+function rectMouseMove(e, pt) {
+  if (!drw.active) return;
+  drw.x1 = pt.x; drw.y1 = pt.y; drw.shiftKey = e.shiftKey;
+  renderDrawPreview();
+}
+function rectMouseUp(e, pt) {
+  if (!drw.active) return;
+  drw.active = false;
+  let x = Math.min(drw.x0, drw.x1), y = Math.min(drw.y0, drw.y1);
+  let w = Math.abs(drw.x1 - drw.x0), h = Math.abs(drw.y1 - drw.y0);
+  if (e.shiftKey) { const s = Math.max(w, h); w = s; h = s; }
+  if (w < 2 && h < 2) { clearPreview(); return; }
+  const sh = { id: genId(), type: 'rect', name: `${t('shapeNames').rect} ${++state.counts.rect}`,
+    visible: true, locked: false, fill: state.defaultFill, stroke: state.defaultStroke,
+    strokeWidth: state.defaultStrokeWidth, opacity: 1, x, y, width: w, height: h };
+  state.shapes.push(sh);
+  state.selectedIds = [sh.id];
+  pushHistory();
+  clearPreview(); renderAll();
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOOL: ELLIPSE
+═══════════════════════════════════════════════════════ */
+function ellipseMouseDown(e, pt) {
+  drw.active = true; drw.x0 = pt.x; drw.y0 = pt.y;
+  drw.x1 = pt.x; drw.y1 = pt.y;
+}
+function ellipseMouseMove(e, pt) {
+  if (!drw.active) return;
+  drw.x1 = pt.x; drw.y1 = pt.y; drw.shiftKey = e.shiftKey;
+  renderDrawPreview();
+}
+function ellipseMouseUp(e, pt) {
+  if (!drw.active) return;
+  drw.active = false;
+  let rx = Math.abs(drw.x1 - drw.x0) / 2, ry = Math.abs(drw.y1 - drw.y0) / 2;
+  if (e.shiftKey) { const s = Math.max(rx, ry); rx = s; ry = s; }
+  if (rx < 1 && ry < 1) { clearPreview(); return; }
+  const cx = (drw.x0 + drw.x1) / 2, cy = (drw.y0 + drw.y1) / 2;
+  const sh = { id: genId(), type: 'ellipse', name: `${t('shapeNames').ellipse} ${++state.counts.ellipse}`,
+    visible: true, locked: false, fill: state.defaultFill, stroke: state.defaultStroke,
+    strokeWidth: state.defaultStrokeWidth, opacity: 1, cx, cy, rx: Math.max(1, rx), ry: Math.max(1, ry) };
+  state.shapes.push(sh);
+  state.selectedIds = [sh.id];
+  pushHistory();
+  clearPreview(); renderAll();
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOOL: LINE
+═══════════════════════════════════════════════════════ */
+function lineMouseDown(e, pt) {
+  if (!lineDrw.active) {
+    lineDrw.active = true;
+    lineDrw.x1 = pt.x; lineDrw.y1 = pt.y;
+    drw.active = true; drw.x0 = pt.x; drw.y0 = pt.y; drw.x1 = pt.x; drw.y1 = pt.y;
+  } else {
+    const x2 = pt.x, y2 = pt.y;
+    if (distToSeg(x2, y2, lineDrw.x1, lineDrw.y1, x2, y2) < 2 &&
+        Math.hypot(x2 - lineDrw.x1, y2 - lineDrw.y1) < 2) { return; }
+    const sh = { id: genId(), type: 'line', name: `${t('shapeNames').line} ${++state.counts.line}`,
+      visible: true, locked: false, fill: 'none',
+      stroke: state.defaultStroke === 'none' ? '#6366f1' : state.defaultStroke,
+      strokeWidth: state.defaultStrokeWidth, opacity: 1,
+      x1: lineDrw.x1, y1: lineDrw.y1, x2, y2 };
+    state.shapes.push(sh);
+    state.selectedIds = [sh.id];
+    lineDrw.active = false; drw.active = false;
+    pushHistory();
+    clearPreview(); renderAll();
+  }
+}
+function lineMouseMove(e, pt) {
+  if (!lineDrw.active) return;
+  drw.x1 = pt.x; drw.y1 = pt.y;
+  renderDrawPreview();
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOOL: PATH (Bezier)
+═══════════════════════════════════════════════════════ */
+function pathMouseDown(e, pt) {
+  if (!pathDrw.active) {
+    pathDrw.active = true; pathDrw.nodes = [];
+  }
+  // If ≥2 nodes exist and user clicks near the first node → close the path
+  if (pathDrw.nodes.length >= 2) {
+    const first = pathDrw.nodes[0];
+    const threshold = Math.max(6, 8 / state.zoom);
+    if (Math.hypot(pt.x - first.x, pt.y - first.y) < threshold) {
+      finishPath(true);
+      return;
+    }
+  }
+  const node = { x: pt.x, y: pt.y };
+  pathDrw.nodes.push(node);
+  pathDrw.dragIdx = pathDrw.nodes.length - 1;
+  pathDrw.dragging = true;
+  renderPathPreview();
+}
+function pathMouseMove(e, pt) {
+  pathDrw.mouseX = pt.x; pathDrw.mouseY = pt.y;
+  if (pathDrw.dragging && pathDrw.dragIdx >= 0) {
+    const node = pathDrw.nodes[pathDrw.dragIdx];
+    const dx = pt.x - node.x, dy = pt.y - node.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 3 / state.zoom) {
+      node.cox = node.x + dx; node.coy = node.y + dy;
+      node.cix = node.x - dx; node.ciy = node.y - dy;
+    } else {
+      delete node.cox; delete node.coy; delete node.cix; delete node.ciy;
+    }
+  }
+  renderPathPreview();
+}
+function pathMouseUp() {
+  pathDrw.dragging = false;
+  pathDrw.dragIdx = -1;
+}
+function pathDblClick(e, pt) {
+  // Remove the last node that was added by the dblclick mousedown
+  if (pathDrw.nodes.length > 1) pathDrw.nodes.pop();
+  finishPath(false);
+}
+function finishPath(closed) {
+  if (!pathDrw.active) return;
+  const nodes = pathDrw.nodes;
+  if (nodes.length < 2) { pathDrw.active = false; pathDrw.nodes = []; clearPreview(); return; }
+  const sh = { id: genId(), type: 'path', name: `${t('shapeNames').path} ${++state.counts.path}`,
+    visible: true, locked: false, fill: state.defaultFill, stroke: state.defaultStroke,
+    strokeWidth: state.defaultStrokeWidth, opacity: 1, nodes: JSON.parse(JSON.stringify(nodes)), closed };
+  state.shapes.push(sh);
+  state.selectedIds = [sh.id];
+  pathDrw.active = false; pathDrw.nodes = [];
+  pushHistory();
+  clearPreview(); renderAll();
+}
+
+/* ═══════════════════════════════════════════════════════
+   DRAW PREVIEW
+═══════════════════════════════════════════════════════ */
+function renderDrawPreview() {
+  const layer = document.getElementById('preview-layer');
+  layer.innerHTML = '';
+
+  const previewAttrs = { fill: state.defaultFill, stroke: state.defaultStroke === 'none' ? '#6366f1' : state.defaultStroke,
+    'stroke-width': state.defaultStrokeWidth, opacity: '0.7', 'pointer-events': 'none' };
+
+  if ((state.tool === 'rect' || state.tool === 'ellipse') && drw.active) {
+    let x0 = drw.x0, y0 = drw.y0, x1 = drw.x1, y1 = drw.y1;
+    if (drw.shiftKey) {
+      const dx = x1 - x0, dy = y1 - y0, s = Math.max(Math.abs(dx), Math.abs(dy));
+      x1 = x0 + Math.sign(dx) * s; y1 = y0 + Math.sign(dy) * s;
+    }
+    if (state.tool === 'rect') {
+      const el = svgEl('rect', { ...previewAttrs,
+        x: Math.min(x0, x1), y: Math.min(y0, y1),
+        width: Math.abs(x1 - x0), height: Math.abs(y1 - y0) });
+      layer.appendChild(el);
+    } else {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const el = svgEl('ellipse', { ...previewAttrs,
+        cx, cy, rx: Math.abs(x1 - x0) / 2, ry: Math.abs(y1 - y0) / 2 });
+      layer.appendChild(el);
+    }
+  } else if (state.tool === 'line' && lineDrw.active) {
+    const el = svgEl('line', { ...previewAttrs, fill: 'none',
+      stroke: previewAttrs.stroke, 'stroke-width': state.defaultStrokeWidth,
+      x1: drw.x0, y1: drw.y0, x2: drw.x1, y2: drw.y1 });
+    layer.appendChild(el);
+  }
+}
+
+function renderPathPreview() {
+  const layer = document.getElementById('preview-layer');
+  layer.innerHTML = '';
+  if (!pathDrw.active || pathDrw.nodes.length === 0) return;
+
+  const nodes = pathDrw.nodes;
+  const previewNodes = [...nodes];
+
+  // Ghost segment to mouse
+  let ghostD = '';
+  if (previewNodes.length > 0) {
+    const last = previewNodes[previewNodes.length - 1];
+    const hasCox = last.cox != null;
+    if (hasCox) {
+      ghostD = `M ${r2(last.x)} ${r2(last.y)} C ${r2(last.cox)} ${r2(last.coy)} ${r2(pathDrw.mouseX)} ${r2(pathDrw.mouseY)} ${r2(pathDrw.mouseX)} ${r2(pathDrw.mouseY)}`;
+    } else {
+      ghostD = `M ${r2(last.x)} ${r2(last.y)} L ${r2(pathDrw.mouseX)} ${r2(pathDrw.mouseY)}`;
+    }
+  }
+
+  // Draw completed path so far
+  if (previewNodes.length >= 2) {
+    const d = pathNodesToD(previewNodes, false);
+    layer.appendChild(svgEl('path', { d, fill: state.defaultFill, stroke: state.defaultStroke === 'none' ? '#6366f1' : state.defaultStroke, 'stroke-width': state.defaultStrokeWidth, opacity: '0.6', 'pointer-events': 'none' }));
+  }
+
+  // Ghost line to cursor
+  if (ghostD) {
+    layer.appendChild(svgEl('path', { d: ghostD, fill: 'none', stroke: '#6366f1', 'stroke-width': 1 / state.zoom, 'stroke-dasharray': `${5 / state.zoom},${3 / state.zoom}`, opacity: '0.7', 'pointer-events': 'none' }));
+  }
+
+  // Close-path indicator: green ring near first node when hovering within threshold
+  if (previewNodes.length >= 2) {
+    const first = previewNodes[0];
+    const threshold = Math.max(6, 8 / state.zoom);
+    const dist = Math.hypot(pathDrw.mouseX - first.x, pathDrw.mouseY - first.y);
+    if (dist < threshold * 2) {
+      layer.appendChild(svgEl('circle', {
+        cx: first.x, cy: first.y, r: threshold,
+        fill: 'none', stroke: '#22c55e', 'stroke-width': 1.5 / state.zoom, 'pointer-events': 'none',
+      }));
+    }
+  }
+
+  // Anchor dots
+  previewNodes.forEach(node => {
+    layer.appendChild(svgEl('circle', { cx: node.x, cy: node.y, r: 3 / state.zoom, fill: 'white', stroke: '#6366f1', 'stroke-width': 1.5 / state.zoom, 'pointer-events': 'none' }));
+    // CP handles
+    if (node.cox != null) {
+      layer.appendChild(svgEl('line', { x1: node.x, y1: node.y, x2: node.cox, y2: node.coy, stroke: '#f59e0b', 'stroke-width': 1 / state.zoom, 'stroke-dasharray': `3,2`, 'pointer-events': 'none' }));
+      layer.appendChild(svgEl('circle', { cx: node.cox, cy: node.coy, r: 2.5 / state.zoom, fill: 'white', stroke: '#f59e0b', 'stroke-width': 1 / state.zoom, 'pointer-events': 'none' }));
+      layer.appendChild(svgEl('line', { x1: node.x, y1: node.y, x2: node.cix, y2: node.ciy, stroke: '#f59e0b', 'stroke-width': 1 / state.zoom, 'stroke-dasharray': `3,2`, 'pointer-events': 'none' }));
+      layer.appendChild(svgEl('circle', { cx: node.cix, cy: node.ciy, r: 2.5 / state.zoom, fill: 'white', stroke: '#f59e0b', 'stroke-width': 1 / state.zoom, 'pointer-events': 'none' }));
+    }
+  });
+}
+
+function clearPreview() {
+  document.getElementById('preview-layer').innerHTML = '';
+}
+
+function renderMarquee() {
+  const layer = document.getElementById('preview-layer');
+  const old = layer.querySelector('#marquee-rect');
+  if (old) old.remove();
+  const x = Math.min(selDrw.x0, selDrw.marqX1);
+  const y = Math.min(selDrw.y0, selDrw.marqY1);
+  const w = Math.abs(selDrw.marqX1 - selDrw.x0);
+  const h = Math.abs(selDrw.marqY1 - selDrw.y0);
+  layer.appendChild(svgEl('rect', {
+    id: 'marquee-rect',
+    x, y, width: w, height: h,
+    fill: 'rgba(99,102,241,0.08)',
+    stroke: '#6366f1',
+    'stroke-width': 1 / state.zoom,
+    'stroke-dasharray': `${4 / state.zoom},${3 / state.zoom}`,
+    'pointer-events': 'none',
+  }));
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER ALL
+═══════════════════════════════════════════════════════ */
+function renderAll() {
+  renderCanvas();
+  renderHandles();
+  renderProperties();
+  renderLayers();
+  updateCodePanel();
+  updateStatusBar();
+}
+
+function updateStatusBar() {
+  document.getElementById('status-shape-count').textContent = t('statusShapes', state.shapes.length);
+}
+
+/* ═══════════════════════════════════════════════════════
+   ZOOM
+═══════════════════════════════════════════════════════ */
+function setZoom(z) {
+  state.zoom = clamp(z, ZOOM_MIN, ZOOM_MAX);
+  const svg = document.getElementById('svg-canvas');
+  const hl = document.getElementById('handles-layer');
+  svg.setAttribute('width', CANVAS_W * state.zoom);
+  svg.setAttribute('height', CANVAS_H * state.zoom);
+  hl.style.width = (CANVAS_W * state.zoom) + 'px';
+  hl.style.height = (CANVAS_H * state.zoom) + 'px';
+  document.getElementById('zoom-display').textContent = Math.round(state.zoom * 100) + '%';
+  // Resize grid pattern so lines stay 1px
+  const smStroke = Math.max(0.3, 0.5 / state.zoom);
+  const lgStroke = Math.max(0.5, 1 / state.zoom);
+  document.querySelector('#grid-sm path').setAttribute('stroke-width', smStroke);
+  document.querySelector('#grid-lg path').setAttribute('stroke-width', lgStroke);
+  renderHandles();
+}
+
+/* ═══════════════════════════════════════════════════════
+   UI STRINGS
+═══════════════════════════════════════════════════════ */
+function applyI18n() {
+  document.getElementById('snap-label').textContent = t('snapOn');
+  document.getElementById('export-label').textContent = t('exportBtn');
+  document.getElementById('btn-lang').textContent = t('langToggle');
+  document.getElementById('tab-props-btn').textContent = t('tabProps');
+  document.getElementById('tab-layers-btn').textContent = t('tabLayers');
+  document.getElementById('label-fill').textContent = t('labelFill');
+  document.getElementById('label-stroke').textContent = t('labelStroke');
+  document.getElementById('label-sw').textContent = t('labelSW');
+  document.getElementById('label-opacity').textContent = t('labelOpacity');
+  document.getElementById('label-geo').textContent = t('labelGeo');
+  document.getElementById('label-none-fill').textContent = t('noneLabel');
+  document.getElementById('label-none-stroke').textContent = t('noneLabel');
+  document.getElementById('code-title-label').textContent = t('codeTitle');
+  document.getElementById('btn-copy').textContent = t('copyBtn');
+  document.getElementById('btn-import').textContent = t('importBtn');
+  document.getElementById('modal-title').textContent = t('modalTitle');
+  document.getElementById('modal-cancel').textContent = t('modalCancel');
+  document.getElementById('modal-confirm').textContent = t('modalConfirm');
+  document.getElementById('import-textarea').placeholder = t('modalPlaceholder');
+  document.getElementById('status-hint').textContent = t('hint')[state.tool] || '';
+  renderProperties(); renderLayers();
+}
+
+/* ═══════════════════════════════════════════════════════
+   DARK MODE
+═══════════════════════════════════════════════════════ */
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.darkMode ? 'dark' : 'light');
+  const iconEl = document.getElementById('dark-icon');
+  if (state.darkMode) {
+    iconEl.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  } else {
+    iconEl.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+  updateCodeTheme();
+}
+
+/* ═══════════════════════════════════════════════════════
+   MAIN EVENT WIRING
+═══════════════════════════════════════════════════════ */
+function initEvents() {
+  const svg = document.getElementById('svg-canvas');
+
+  // Tool switching
+  document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setTool(btn.dataset.tool);
+    });
+  });
+  document.getElementById('tool-delete').addEventListener('click', deleteSelected);
+
+  // Canvas mouse events
+  let lastMousePt = { x: 0, y: 0 };
+  let clickTimer = null, lastClickTime = 0;
+
+  // Listen on canvas-container so handle divs (which sit on top of SVG) also trigger dispatch
+  document.getElementById('canvas-container').addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (state.tool === 'pan') {
+      const scroll = document.getElementById('canvas-scroll');
+      panDrw.active = true;
+      panDrw.startX = e.clientX; panDrw.startY = e.clientY;
+      panDrw.scrollLeft = scroll.scrollLeft; panDrw.scrollTop = scroll.scrollTop;
+      document.getElementById('svg-canvas').classList.add('panning');
+      return;
+    }
+    const pt = getSnapSVGPt(e);
+    lastMousePt = pt;
+    dispatch('mousedown', e, pt);
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (state.tool === 'pan' && panDrw.active) {
+      const scroll = document.getElementById('canvas-scroll');
+      scroll.scrollLeft = panDrw.scrollLeft - (e.clientX - panDrw.startX);
+      scroll.scrollTop  = panDrw.scrollTop  - (e.clientY - panDrw.startY);
+      return;
+    }
+    const pt = getSnapSVGPt(e);
+    lastMousePt = pt;
+    document.getElementById('status-xy').textContent = `${Math.round(pt.x)}, ${Math.round(pt.y)}`;
+    if (state.tool === 'select') selectToolMouseMove(e, pt);
+    else if (state.tool === 'rect') rectMouseMove(e, pt);
+    else if (state.tool === 'ellipse') ellipseMouseMove(e, pt);
+    else if (state.tool === 'line') lineMouseMove(e, pt);
+    else if (state.tool === 'path') pathMouseMove(e, pt);
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (e.button !== 0) return;
+    if (state.tool === 'pan') {
+      panDrw.active = false;
+      document.getElementById('svg-canvas').classList.remove('panning');
+      return;
+    }
+    const pt = getSnapSVGPt(e);
+    if (state.tool === 'select') selectToolMouseUp(e);
+    else if (state.tool === 'rect') rectMouseUp(e, pt);
+    else if (state.tool === 'ellipse') ellipseMouseUp(e, pt);
+    else if (state.tool === 'line') pathMouseUp();
+    else if (state.tool === 'path') pathMouseUp();
+  });
+
+  svg.addEventListener('dblclick', e => {
+    if (state.tool !== 'path') return;
+    const pt = getSnapSVGPt(e);
+    pathDblClick(e, pt);
+  });
+
+  // Wheel zoom
+  document.getElementById('canvas-scroll').addEventListener('wheel', e => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setZoom(state.zoom + delta * state.zoom);
+  }, { passive: false });
+
+  // Keyboard
+  window.addEventListener('keydown', e => {
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) { e.preventDefault(); redo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); state.selectedIds = state.shapes.filter(s => !s.locked).map(s => s.id); renderHandles(); renderProperties(); renderLayers(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
+    if (e.key === 'Escape') {
+      if (pathDrw.active) { pathDrw.active = false; pathDrw.nodes = []; clearPreview(); return; }
+      if (lineDrw.active) { lineDrw.active = false; drw.active = false; clearPreview(); return; }
+      state.selectedIds = []; renderHandles(); renderProperties(); renderLayers(); return;
+    }
+    // Space bar: temporary pan
+    if (e.code === 'Space' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      if (state.tool !== 'pan') { prevTool = state.tool; setTool('pan'); }
+      return;
+    }
+    // Tool shortcuts
+    const toolKeys = { v: 'select', r: 'rect', e: 'ellipse', l: 'line', p: 'path', h: 'pan' };
+    const tool = toolKeys[e.key.toLowerCase()];
+    if (tool && !e.ctrlKey && !e.metaKey) { setTool(tool); return; }
+    // Arrow nudge
+    if (state.selectedIds.length > 0 && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+      getSelected().forEach(sh => moveShape(sh, dx, dy));
+      pushHistory();
+      renderAll();
+    }
+  });
+
+  // Space keyup: restore previous tool after temporary pan
+  window.addEventListener('keyup', e => {
+    if (e.code === 'Space' && state.tool === 'pan' && prevTool !== null) {
+      setTool(prevTool);
+      prevTool = null;
+    }
+  });
+
+  // Topbar buttons
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+
+  document.getElementById('btn-snap').addEventListener('click', () => {
+    state.snapToGrid = !state.snapToGrid;
+    document.getElementById('btn-snap').classList.toggle('active', state.snapToGrid);
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.25));
+  document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom / 1.25));
+  document.getElementById('btn-zoom-reset').addEventListener('click', () => setZoom(1));
+
+  document.getElementById('btn-export').addEventListener('click', exportSVG);
+
+  document.getElementById('btn-lang').addEventListener('click', () => {
+    state.lang = state.lang === 'zh-TW' ? 'en-GB' : 'zh-TW';
+    applyI18n();
+  });
+
+  document.getElementById('btn-dark').addEventListener('click', () => {
+    state.darkMode = !state.darkMode;
+    applyTheme();
+  });
+
+  // Tabs
+  document.querySelectorAll('.panel-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.panel-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Copy button
+  document.getElementById('btn-copy').addEventListener('click', async () => {
+    await navigator.clipboard.writeText(generateSVG()).catch(() => {});
+    const btn = document.getElementById('btn-copy');
+    const orig = btn.textContent;
+    btn.textContent = t('copyDone');
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1500);
+  });
+
+  // Import button
+  document.getElementById('btn-import').addEventListener('click', () => {
+    document.getElementById('import-textarea').value = '';
+    document.getElementById('modal-overlay').classList.add('open');
+    document.getElementById('import-textarea').focus();
+  });
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  document.getElementById('modal-overlay').addEventListener('click', e => { if (e.target === document.getElementById('modal-overlay')) closeModal(); });
+  document.getElementById('modal-confirm').addEventListener('click', () => {
+    const code = document.getElementById('import-textarea').value.trim();
+    if (code) importSVGFromString(code);
+    closeModal();
+  });
+
+  // Properties panel inputs
+  initPropInputs();
+}
+
+function dispatch(event, e, pt) {
+  if (state.tool === 'select') selectToolMouseDown(e, pt);
+  else if (state.tool === 'rect') rectMouseDown(e, pt);
+  else if (state.tool === 'ellipse') ellipseMouseDown(e, pt);
+  else if (state.tool === 'line') lineMouseDown(e, pt);
+  else if (state.tool === 'path') pathMouseDown(e, pt);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function setTool(tool) {
+  // Finish any active path
+  if (state.tool === 'path' && pathDrw.active) {
+    finishPath(false);
+  }
+  if (state.tool === 'line' && lineDrw.active) {
+    lineDrw.active = false; drw.active = false; clearPreview();
+  }
+  state.tool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector(`[data-tool="${tool}"]`);
+  if (btn) btn.classList.add('active');
+  const svg = document.getElementById('svg-canvas');
+  svg.setAttribute('class', `tool-${tool}`);
+  document.getElementById('status-hint').textContent = pathDrw.active ? t('hint').drawing : (t('hint')[tool] || '');
+}
+
+function deleteSelected() {
+  if (state.selectedIds.length === 0) return;
+  state.shapes = state.shapes.filter(s => !state.selectedIds.includes(s.id));
+  state.selectedIds = [];
+  pushHistory();
+  renderAll();
+}
+
+function exportSVG() {
+  const code = generateSVG();
+  const blob = new Blob([code], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'drawing.svg'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ═══════════════════════════════════════════════════════
+   PROPERTY INPUTS INIT
+═══════════════════════════════════════════════════════ */
+function initPropInputs() {
+  function getPropShape() {
+    const sel = getSelected();
+    return sel.length ? sel[0] : null;
+  }
+  function propChange(fn) {
+    if (propSuppressUpdate) return;
+    const sh = getPropShape();
+    if (!sh) return;
+    fn(sh);
+    pushHistory();
+    renderAll();
+  }
+
+  // Fill color
+  document.getElementById('fill-color').addEventListener('input', e => {
+    propChange(sh => { sh.fill = e.target.value; document.getElementById('fill-hex').value = e.target.value; document.getElementById('fill-swatch').style.background = e.target.value; });
+  });
+  document.getElementById('fill-hex').addEventListener('change', e => {
+    let v = e.target.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) propChange(sh => { sh.fill = v; document.getElementById('fill-color').value = v; document.getElementById('fill-swatch').style.background = v; });
+  });
+  document.getElementById('fill-none').addEventListener('change', e => {
+    propChange(sh => {
+      sh.fill = e.target.checked ? 'none' : (document.getElementById('fill-color').value || '#6366f1');
+      document.getElementById('fill-swatch').style.background = e.target.checked ? 'transparent' : sh.fill;
+      document.getElementById('fill-color').disabled = e.target.checked;
+    });
+  });
+
+  // Stroke color
+  document.getElementById('stroke-color').addEventListener('input', e => {
+    propChange(sh => { sh.stroke = e.target.value; document.getElementById('stroke-hex').value = e.target.value; document.getElementById('stroke-swatch').style.background = e.target.value; });
+  });
+  document.getElementById('stroke-hex').addEventListener('change', e => {
+    let v = e.target.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) propChange(sh => { sh.stroke = v; document.getElementById('stroke-color').value = v; document.getElementById('stroke-swatch').style.background = v; });
+  });
+  document.getElementById('stroke-none').addEventListener('change', e => {
+    propChange(sh => {
+      sh.stroke = e.target.checked ? 'none' : (document.getElementById('stroke-color').value || '#000000');
+      document.getElementById('stroke-swatch').style.background = e.target.checked ? 'transparent' : sh.stroke;
+      document.getElementById('stroke-color').disabled = e.target.checked;
+    });
+  });
+
+  // Stroke width
+  function syncSW(val) {
+    document.getElementById('stroke-width').value = val;
+    document.getElementById('stroke-width-range').value = val;
+  }
+  document.getElementById('stroke-width').addEventListener('input', e => {
+    const v = Math.max(0, parseFloat(e.target.value) || 0);
+    document.getElementById('stroke-width-range').value = v;
+    propChange(sh => sh.strokeWidth = v);
+  });
+  document.getElementById('stroke-width-range').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('stroke-width').value = v;
+    propChange(sh => sh.strokeWidth = v);
+  });
+
+  // Opacity
+  document.getElementById('opacity-val').addEventListener('input', e => {
+    const v = clamp(parseFloat(e.target.value) || 0, 0, 1);
+    document.getElementById('opacity-range').value = v;
+    propChange(sh => sh.opacity = v);
+  });
+  document.getElementById('opacity-range').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('opacity-val').value = v;
+    propChange(sh => sh.opacity = v);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+function appInit() {
+  initCodeMirror();
+  setZoom(1);
+  applyTheme();
+  applyI18n();
+  initEvents();
+  pushHistory();
+  updateUndoRedo();
+  updateStatusBar();
+  updateCodePanel();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Wait for CodeMirror load attempt before initialising
+  if (window.__cmReady) { appInit(); }
+  else { document.addEventListener('cmready', appInit); }
+});
+</script>
+<!-- ═════ Pixel brush (2026-11-13) ═════
+     A pixel layer is one more shape type in this editor ("pixels"): it shows in the Layers
+     panel like any shape, and the pixel brush (B) paints its cells on the normal canvas.
+     Every pixel layer has an asset name (several layers with the same asset = one picture)
+     and a theme (both / light only / dark only), so one project can carry the light and dark
+     versions of an icon. "深色影響像素" decides whether the dark-mode switch also turns the
+     canvas dark and shows the dark-only layers; the status bar then warns about colors whose
+     contrast with that background is under 3:1 (WCAG 1.4.11 for graphics).
+     Exchange with tools: 存像素專案 / 開像素專案 (.pixel.json, format pixel-project/1),
+     read by _tools/pixelkit/pixelkit.py, which turns an asset into an exact SVG / PNG / ICO. -->
+<style>
+#pixel-props { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+#pixel-props .prop-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#pixel-props select, #pixel-props input { flex: 1; min-width: 0; }
+#status-contrast { margin-left: 12px; }
+#status-contrast.warn { color: #dc2626; font-weight: 600; }
+.tb-btn.on-px { background: var(--accent); color: #fff; }
+</style>
+<input type="file" id="px-file" accept=".json,application/json" hidden>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const DARK_BG = "#1F2228", LIGHT_BG = "#FFFFFF";
+  state.pixelCell = 20;
+  state.pixelThemeLink = false;
+  state.counts.pixels = state.counts.pixels || 0;
+  if (LANG["zh-TW"]) {
+    LANG["zh-TW"].shapeNames.pixels = "像素圖層";
+    LANG["zh-TW"].hint.pixel = "像素筆：點或拖曳畫格子（顏色＝填色）· Alt 拖曳＝擦掉 · Shift 點＝吸色 · 先選一個像素圖層就畫在它上面";
+  }
+  if (LANG.en) {
+    LANG.en.shapeNames.pixels = "Pixels";
+    LANG.en.hint.pixel = "Pixel brush: click or drag to paint cells (color = fill) · Alt-drag erases · Shift-click picks";
+  }
+
+  // ── header buttons and toolbox tool
+  const lang = $("btn-lang");
+  const mk = (id, text, title) => { const b = document.createElement("button"); b.className = "tb-btn"; b.id = id;
+    b.textContent = text; b.title = title; lang.parentNode.insertBefore(b, lang); return b; };
+  const bLink = mk("btn-px-theme", "深色影響像素", "開：深色切換也讓畫布變深、只顯示深色用的像素圖層，並檢查對比");
+  const bOpen = mk("btn-px-open", "開像素專案", "讀 .pixel.json，每個圖層變成一個像素圖層");
+  const bSave = mk("btn-px-save", "存像素專案", "把像素圖層依素材名稱存成 .pixel.json（工具讀這個）");
+  const pathBtn = $("tool-path");
+  const tb = document.createElement("button");
+  tb.className = "tool-btn"; tb.dataset.tool = "pixel"; tb.id = "tool-pixel"; tb.title = "像素筆 (B)";
+  tb.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/><rect x="15" y="3" width="6" height="6" opacity=".35"/><rect x="3" y="15" width="6" height="6" opacity=".35"/></svg><span class="tool-key">B</span>';
+  pathBtn.parentNode.insertBefore(tb, pathBtn.nextSibling);
+  tb.addEventListener("click", () => setTool("pixel"));
+  const sc = document.createElement("span"); sc.id = "status-contrast";
+  $("status-xy").parentNode.appendChild(sc);
+
+  // ── pixel shape helpers
+  const isPx = (sh) => sh && sh.type === "pixels";
+  const runsOf = (sh) => {           // [x, y, n, color] per horizontal run, in cells
+    const rows = {};
+    for (const [k, c] of Object.entries(sh.px)) { const [x, y] = k.split(",").map(Number); (rows[y] = rows[y] || []).push([x, c]); }
+    const out = [];
+    for (const [y, cells] of Object.entries(rows)) {
+      cells.sort((a, b) => a[0] - b[0]);
+      let i = 0;
+      while (i < cells.length) { let n = 1;
+        while (i + n < cells.length && cells[i + n][0] === cells[i][0] + n && cells[i + n][1] === cells[i][1]) n++;
+        out.push([cells[i][0], +y, n, cells[i][1]]); i += n; }
+    }
+    return out;
+  };
+  const previewTheme = () => (state.pixelThemeLink && state.darkMode ? "dark" : "light");
+  const themeShown = (sh) => !sh.theme || sh.theme === previewTheme();
+  function newPixelShape(base) {
+    const cell = base ? base.cell : state.pixelCell;
+    const sh = { id: genId(), type: "pixels", name: `${t("shapeNames").pixels} ${++state.counts.pixels}`,
+      visible: true, locked: false, fill: base ? base.fill : (state.defaultFill || "#2B2F36"), stroke: "none", strokeWidth: 0, opacity: 1,
+      x: base ? base.x : 0, y: base ? base.y : 0, cell, cols: base ? base.cols : Math.floor(CANVAS_W / cell),
+      rows: base ? base.rows : Math.floor(CANVAS_H / cell), asset: base ? base.asset : "logo", theme: "", px: {} };
+    state.shapes.push(sh); state.selectedIds = [sh.id];
+    return sh;
+  }
+
+  // ── wrap the editor's shape functions
+  const _toLine = shapeToSVGLine;
+  shapeToSVGLine = function (sh) {
+    if (!isPx(sh)) return _toLine(sh);
+    const meta = [sh.asset, sh.theme || "both", sh.cell, sh.cols, sh.rows, sh.x, sh.y].join("|");
+    const rects = runsOf(sh).map(([x, y, n, c]) =>
+      `<rect x="${sh.x + x * sh.cell}" y="${sh.y + y * sh.cell}" width="${n * sh.cell}" height="${sh.cell}" fill="${c}"/>`).join("");
+    return `<g data-pixels="${meta}" data-name="${sh.name}" shape-rendering="crispEdges"${sh.opacity < 1 ? ` opacity="${r2(sh.opacity)}"` : ""}>${rects}</g>`;
+  };
+  const _make = makeShapeEl;
+  makeShapeEl = function (sh) {
+    if (!isPx(sh)) return _make(sh);
+    const g = svgEl("g", { "data-id": sh.id, "shape-rendering": "crispEdges" });
+    g.style.cursor = "crosshair"; applyShapeToEl(g, sh); return g;
+  };
+  const _apply = applyShapeToEl;
+  applyShapeToEl = function (el, sh) {
+    if (!isPx(sh)) return _apply(el, sh);
+    el.setAttribute("opacity", sh.opacity);
+    el.textContent = "";
+    el.appendChild(svgEl("rect", { x: sh.x, y: sh.y, width: sh.cols * sh.cell, height: sh.rows * sh.cell, fill: "transparent" }));
+    for (const [x, y, n, c] of runsOf(sh))
+      el.appendChild(svgEl("rect", { x: sh.x + x * sh.cell, y: sh.y + y * sh.cell, width: n * sh.cell, height: sh.cell, fill: c }));
+  };
+  const _bbox = getShapeBBox;
+  getShapeBBox = (sh) => isPx(sh) ? { x: sh.x, y: sh.y, w: sh.cols * sh.cell, h: sh.rows * sh.cell } : _bbox(sh);
+  const _move = moveShape;
+  moveShape = function (sh, dx, dy) { if (isPx(sh)) { sh.x += dx; sh.y += dy; } else _move(sh, dx, dy); };
+  const _icon = layerIcon;
+  layerIcon = (type) => type === "pixels"
+    ? '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="4" height="4"/><rect x="6" y="6" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/></svg>'
+    : _icon(type);
+  const _hit = hitTestShapes;
+  hitTestShapes = function (x, y) {
+    for (let i = state.shapes.length - 1; i >= 0; i--) {
+      const sh = state.shapes[i];
+      if (!isPx(sh) || !sh.visible || sh.locked || !themeShown(sh)) continue;
+      const cx = Math.floor((x - sh.x) / sh.cell), cy = Math.floor((y - sh.y) / sh.cell);
+      if (sh.px[cx + "," + cy]) return sh.id;
+    }
+    return _hit(x, y);
+  };
+  const _fromDom = domElToShape;
+  domElToShape = function (el) {
+    const meta = el.getAttribute && el.getAttribute("data-pixels");
+    if (!meta) return _fromDom(el);
+    const [asset, theme, cell, cols, rows, ox, oy] = meta.split("|");
+    const sh = { id: genId(), type: "pixels", name: el.getAttribute("data-name") || `${t("shapeNames").pixels} ${++state.counts.pixels}`,
+      visible: true, locked: false, fill: "#2B2F36", stroke: "none", strokeWidth: 0, opacity: parseFloat(el.getAttribute("opacity") || "1"),
+      x: +ox, y: +oy, cell: +cell, cols: +cols, rows: +rows, asset, theme: theme === "both" ? "" : theme, px: {} };
+    for (const r of el.querySelectorAll("rect")) {
+      const c = r.getAttribute("fill"); if (!c || c === "transparent") continue;
+      const x0 = Math.round((+r.getAttribute("x") - sh.x) / sh.cell), y0 = Math.round((+r.getAttribute("y") - sh.y) / sh.cell);
+      const n = Math.round(+r.getAttribute("width") / sh.cell);
+      for (let i = 0; i < n; i++) sh.px[(x0 + i) + "," + y0] = c.toUpperCase();
+    }
+    return sh;
+  };
+  const _renderCanvas = renderCanvas;
+  renderCanvas = function () {
+    _renderCanvas();
+    for (const sh of state.shapes) {
+      if (!isPx(sh)) continue;
+      const el = document.querySelector(`#shapes-layer [data-id="${sh.id}"]`);
+      if (el) el.style.display = sh.visible && themeShown(sh) ? "" : "none";
+    }
+    $("canvas-bg").setAttribute("fill", previewTheme() === "dark" ? DARK_BG : "white");
+    checkContrast();
+  };
+
+  // ── accessibility: contrast of every visible pixel color against the preview background
+  function lum(hex) {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  function checkContrast() {
+    const bg = previewTheme() === "dark" ? DARK_BG : LIGHT_BG;
+    const colors = new Set();
+    state.shapes.forEach((sh) => { if (isPx(sh) && sh.visible && themeShown(sh)) Object.values(sh.px).forEach((c) => colors.add(c)); });
+    if (!colors.size) { sc.textContent = ""; sc.className = ""; return; }
+    const low = [...colors].map((c) => [c, ratio(c, bg)]).filter(([, r]) => r < 3).sort((a, b) => a[1] - b[1]);
+    sc.className = low.length ? "warn" : "";
+    sc.textContent = low.length
+      ? `對比不足（${previewTheme() === "dark" ? "深色" : "淺色"}背景，要 3:1）：` + low.slice(0, 4).map(([c, r]) => `${c} ${r.toFixed(1)}:1`).join("、") + (low.length > 4 ? ` 等 ${low.length} 色` : "")
+      : `對比 OK（${previewTheme() === "dark" ? "深色" : "淺色"}背景，全部 ≥ 3:1）`;
+  }
+
+  // ── properties of a pixel layer
+  const box = document.createElement("div");
+  box.id = "pixel-props";
+  box.innerHTML = `
+    <div class="prop-row"><span class="prop-name">素材</span><input id="px-asset" type="text" title="同一個素材名稱的像素圖層合成一張圖；工具用這個名稱取用"></div>
+    <div class="prop-row"><span class="prop-name">顯示於</span><select id="px-theme">
+      <option value="">深淺色都顯示</option><option value="light">只在淺色</option><option value="dark">只在深色</option></select></div>
+    <div class="prop-row"><span class="prop-name">格數</span><input id="px-cols" type="number" min="1" max="256" title="寬幾格">×<input id="px-rows" type="number" min="1" max="256" title="高幾格"></div>
+    <div class="prop-row"><span class="prop-name">格大小</span><input id="px-cell" type="number" min="1" max="200" title="畫布上一格幾個單位"></div>
+    <div class="prop-row"><button class="tb-btn" id="px-new-layer" title="同素材、同位置、同格子再開一層">＋ 同素材新圖層</button></div>`;
+  $("props-form").appendChild(box);
+  const _props = renderProperties;
+  renderProperties = function () {
+    _props();
+    const sh = getSelected()[0];
+    box.style.display = isPx(sh) ? "" : "none";
+    if (!isPx(sh)) return;
+    $("px-asset").value = sh.asset; $("px-theme").value = sh.theme || "";
+    $("px-cols").value = sh.cols; $("px-rows").value = sh.rows; $("px-cell").value = sh.cell;
+  };
+  const edit = (fn) => () => { const sh = getSelected()[0]; if (!isPx(sh)) return; fn(sh); pushHistory(); renderAll(); };
+  $("px-asset").addEventListener("change", edit((sh) => { sh.asset = $("px-asset").value.trim() || "logo"; }));
+  $("px-theme").addEventListener("change", edit((sh) => { sh.theme = $("px-theme").value; }));
+  $("px-cols").addEventListener("change", edit((sh) => { sh.cols = Math.max(1, +$("px-cols").value | 0); }));
+  $("px-rows").addEventListener("change", edit((sh) => { sh.rows = Math.max(1, +$("px-rows").value | 0); }));
+  $("px-cell").addEventListener("change", edit((sh) => { sh.cell = Math.max(1, +$("px-cell").value); state.pixelCell = sh.cell; }));
+  $("px-new-layer").addEventListener("click", () => { const sh = getSelected()[0]; if (!isPx(sh)) return; newPixelShape(sh); pushHistory(); renderAll(); });
+
+  // ── the brush
+  let paint = null;
+  function cellAt(sh, pt) { return [Math.floor((pt.x - sh.x) / sh.cell), Math.floor((pt.y - sh.y) / sh.cell)]; }
+  function put(sh, x0, y0, c) {           // a brush of state.pixelBrush x state.pixelBrush cells
+    const n = state.pixelBrush || 1;
+    for (let x = x0; x < x0 + n; x++) for (let y = y0; y < y0 + n; y++) {
+      if (x < 0 || y < 0 || x >= sh.cols || y >= sh.rows) continue;
+      if (c) sh.px[x + "," + y] = c.toUpperCase(); else delete sh.px[x + "," + y];
+    }
+  }
+  function line(x0, y0, x1, y1, f) { const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy; for (;;) { f(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } } }
+  const _dispatch = dispatch;
+  dispatch = function (event, e, pt) {
+    if (state.tool !== "pixel") return _dispatch(event, e, pt);
+    pt = getSVGPt(e);
+    let sh = getSelected()[0];
+    if (!isPx(sh) || sh.locked) {
+      sh = state.shapes.slice().reverse().find((s) => isPx(s) && s.visible && !s.locked && themeShown(s)) || newPixelShape(null);
+      state.selectedIds = [sh.id];
+    }
+    const [x, y] = cellAt(sh, pt);
+    if (e.shiftKey) { const c = sh.px[x + "," + y]; if (c) { sh.fill = c; renderProperties(); } return; }
+    paint = { sh, x, y, c: e.altKey ? "" : (sh.fill === "none" ? "#2B2F36" : sh.fill) };
+    put(sh, x, y, paint.c); renderCanvas();
+  };
+  window.addEventListener("mousemove", (e) => {
+    if (!paint) return;
+    const [x, y] = cellAt(paint.sh, getSVGPt(e));
+    if (x === paint.x && y === paint.y) return;
+    line(paint.x, paint.y, x, y, (i, j) => put(paint.sh, i, j, paint.c));
+    paint.x = x; paint.y = y; renderCanvas();
+  });
+  window.addEventListener("mouseup", () => { if (!paint) return; paint = null; pushHistory(); renderAll(); });
+  window.addEventListener("keydown", (e) => {
+    const tag = document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey) return;
+    if (e.key.toLowerCase() === "b") setTool("pixel");
+  });
+
+  // ── dark-mode link
+  bLink.addEventListener("click", () => { state.pixelThemeLink = !state.pixelThemeLink;
+    bLink.classList.toggle("on-px", state.pixelThemeLink); renderAll(); });
+  $("btn-dark").addEventListener("click", () => setTimeout(renderCanvas, 0));
+
+  // ── pixel project files (.pixel.json) for the tools
+  function download(name, data, type) { const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  bSave.addEventListener("click", () => {
+    const layers = state.shapes.filter(isPx);
+    if (!layers.length) { alert("還沒有像素圖層：用像素筆 (B) 畫一筆就會有"); return; }
+    const assets = [];
+    for (const sh of layers) {
+      let a = assets.find((x) => x.name === sh.asset);
+      if (!a) { a = { name: sh.asset, w: sh.cols, h: sh.rows, ox: sh.x, oy: sh.y, cell: sh.cell, layers: [] }; assets.push(a); }
+      const off = [Math.round((sh.x - a.ox) / a.cell), Math.round((sh.y - a.oy) / a.cell)];
+      const pixels = Array.from({ length: a.h }, () => Array(a.w).fill(""));
+      for (const [k, c] of Object.entries(sh.px)) { const [x, y] = k.split(",").map(Number);
+        const X = x + off[0], Y = y + off[1]; if (X >= 0 && Y >= 0 && X < a.w && Y < a.h) pixels[Y][X] = c; }
+      a.layers.push({ name: sh.name, visible: sh.visible, locked: sh.locked, theme: sh.theme || "", pixels });
+    }
+    const name = prompt("專案名稱（檔名）", "project") || "project";
+    const out = { format: "pixel-project/1", name, assets: assets.map(({ name, w, h, layers }) => ({ name, w, h, layers })) };
+    download(name + ".pixel.json", JSON.stringify(out, null, 1), "application/json");
+  });
+  bOpen.addEventListener("click", () => $("px-file").click());
+  $("px-file").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onload = () => {
+      let p; try { p = JSON.parse(rd.result); } catch (err) { alert("讀不懂這個檔"); return; }
+      if (!p || p.format !== "pixel-project/1") { alert("不是像素專案（format 要是 pixel-project/1）"); return; }
+      let ox = 0;
+      const add = [];
+      for (const a of p.assets) {
+        const cell = Math.max(1, Math.min(40, Math.floor(Math.min(560 / a.w, 560 / a.h))));
+        for (const l of a.layers) {
+          const sh = { id: genId(), type: "pixels", name: l.name, visible: l.visible !== false, locked: !!l.locked,
+            fill: "#2B2F36", stroke: "none", strokeWidth: 0, opacity: 1, x: ox, y: 0, cell, cols: a.w, rows: a.h,
+            asset: a.name, theme: l.theme || "", px: {} };
+          (l.pixels || []).forEach((r, y) => r.forEach((c, x) => { if (c) sh.px[x + "," + y] = c.toUpperCase(); }));
+          add.push(sh);
+        }
+        ox += a.w * cell + 20;
+      }
+      state.shapes = state.shapes.filter((s) => !isPx(s)).concat(add);
+      state.selectedIds = add.length ? [add[0].id] : [];
+      pushHistory(); renderAll();
+    };
+    rd.readAsText(f); e.target.value = "";
+  });
+})();
+</script>
+<!-- ═════ Tool variants (2026-11-13) ═════
+     Pressing a tool key again cycles its variants; the right panel's 工具設定 shows and sets them:
+       B  pixel brush: 1×1 → 2×2 → 3×3 cells
+       E  eraser: pixel (one cell of a pixel layer, brush-sized) → object (the clicked shape only)
+       R  block: rectangle → ellipse → triangle
+       L  line: solid → dashed → Morse code (typed letters) → dotted
+       P  pen: stroke only → fill only → neither → both
+     Fill on/off, stroke on/off, colors and width apply to new shapes (and the selected one). -->
+<style>
+#tool-opts { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+#tool-opts .prop-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#tool-opts .prop-name { min-width: 56px; }
+#tool-opts select, #tool-opts input[type=text] { flex: 1; min-width: 0; }
+#tool-opts input[type=number] { width: 60px; }
+#tool-opts .t-title { font-weight: 600; color: var(--text2); margin-bottom: 4px; }
+</style>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const V = {
+    brush: [1, 2, 3], erase: ["pixel", "object"], block: ["rect", "ellipse", "tri"],
+    line: ["solid", "dashed", "morse", "dotted"], pen: ["stroke", "fill", "none", "both"],
+  };
+  const NAME = {
+    brush: { 1: "1×1", 2: "2×2", 3: "3×3" }, erase: { pixel: "像素（一格）", object: "物件（整個圖層物件）" },
+    block: { rect: "方形", ellipse: "圓形", tri: "三角形" },
+    line: { solid: "實線", dashed: "虛線", morse: "摩斯電碼", dotted: "點線" },
+    pen: { stroke: "只有線", fill: "只有範圍", none: "都無", both: "都有" },
+  };
+  const opt = state.toolOpts = { brush: 1, erase: "pixel", block: "rect", line: "solid", pen: "stroke",
+    fillOn: true, fillColor: state.defaultFill === "none" ? "#6366f1" : state.defaultFill,
+    strokeOn: false, strokeColor: "#1f2937", width: state.defaultStrokeWidth || 1, morse: "SOS", morseApply: true };
+
+  // ── panel
+  const box = document.createElement("div");
+  box.id = "tool-opts";
+  const sel = (id, key) => `<select id="${id}">` + V[key].map((v) => `<option value="${v}">${NAME[key][v]}</option>`).join("") + "</select>";
+  box.innerHTML = `<div class="t-title">工具設定（再按一次同一個鍵可切換）</div>
+    <div class="prop-row"><span class="prop-name">填色</span><input type="checkbox" id="to-fill-on"><input type="color" id="to-fill"></div>
+    <div class="prop-row"><span class="prop-name">外框</span><input type="checkbox" id="to-stroke-on"><input type="color" id="to-stroke"><input type="number" id="to-width" min="0" max="100" step="0.5" title="粗細"></div>
+    <div class="prop-row"><span class="prop-name">像素筆 B</span>${sel("to-brush", "brush")}</div>
+    <div class="prop-row"><span class="prop-name">橡皮擦 E</span>${sel("to-erase", "erase")}</div>
+    <div class="prop-row"><span class="prop-name">塊狀 R</span>${sel("to-block", "block")}</div>
+    <div class="prop-row"><span class="prop-name">線條 L</span>${sel("to-line", "line")}</div>
+    <div class="prop-row" id="to-morse-row"><span class="prop-name">摩斯</span><input type="text" id="to-morse" title="英文字母與數字"><label title="改字後套用到選取的線"><input type="checkbox" id="to-morse-apply">套用</label></div>
+    <div class="prop-row"><span class="prop-name">鋼筆 P</span>${sel("to-pen", "pen")}</div>`;
+  const tab = $("tab-properties");
+  tab.insertBefore(box, tab.firstChild);
+
+  function syncPanel() {
+    $("to-fill-on").checked = opt.fillOn; $("to-fill").value = opt.fillColor;
+    $("to-stroke-on").checked = opt.strokeOn; $("to-stroke").value = opt.strokeColor; $("to-width").value = opt.width;
+    $("to-brush").value = opt.brush; $("to-erase").value = opt.erase; $("to-block").value = opt.block;
+    $("to-line").value = opt.line; $("to-morse").value = opt.morse; $("to-morse-apply").checked = opt.morseApply;
+    $("to-pen").value = opt.pen; $("to-morse-row").style.display = opt.line === "morse" ? "" : "none";
+    state.defaultFill = opt.fillOn ? opt.fillColor : "none";
+    state.defaultStroke = opt.strokeOn ? opt.strokeColor : "none";
+    state.defaultStrokeWidth = opt.width;
+    state.pixelBrush = opt.brush;
+  }
+  function applyToSelection(fn) {
+    const s = getSelected(); if (!s.length) return;
+    s.forEach(fn); pushHistory(); renderAll();
+  }
+  $("to-fill-on").onchange = (e) => { opt.fillOn = e.target.checked; syncPanel(); applyToSelection((sh) => { if (sh.type !== "line" && sh.type !== "pixels") sh.fill = state.defaultFill; }); };
+  $("to-fill").oninput = (e) => { opt.fillColor = e.target.value; syncPanel(); };
+  $("to-fill").onchange = () => applyToSelection((sh) => { if (sh.type !== "line") sh.fill = opt.fillColor; });
+  $("to-stroke-on").onchange = (e) => { opt.strokeOn = e.target.checked; syncPanel(); applyToSelection((sh) => { if (sh.type !== "pixels") sh.stroke = state.defaultStroke === "none" && sh.type === "line" ? opt.strokeColor : state.defaultStroke; }); };
+  $("to-stroke").oninput = (e) => { opt.strokeColor = e.target.value; syncPanel(); };
+  $("to-stroke").onchange = () => applyToSelection((sh) => { if (sh.type !== "pixels" && sh.stroke !== "none") sh.stroke = opt.strokeColor; });
+  $("to-width").onchange = (e) => { opt.width = Math.max(0, +e.target.value || 0); syncPanel(); applyToSelection((sh) => { if (sh.type !== "pixels") sh.strokeWidth = opt.width; }); };
+  $("to-brush").onchange = (e) => { opt.brush = +e.target.value; syncPanel(); setTool("pixel"); };
+  $("to-erase").onchange = (e) => { opt.erase = e.target.value; syncPanel(); setTool("erase"); };
+  $("to-block").onchange = (e) => { opt.block = e.target.value; syncPanel(); setTool(blockTool()); };
+  $("to-line").onchange = (e) => { opt.line = e.target.value; syncPanel(); setTool("line"); applyToSelection((sh) => { if (sh.type === "line") sh.dash = opt.line; }); };
+  $("to-morse").onchange = (e) => { opt.morse = e.target.value.toUpperCase(); syncPanel();
+    if (opt.morseApply) applyToSelection((sh) => { if (sh.type === "line") { sh.dash = "morse"; sh.morse = opt.morse; } }); };
+  $("to-morse-apply").onchange = (e) => { opt.morseApply = e.target.checked; };
+  $("to-pen").onchange = (e) => { opt.pen = e.target.value; syncPanel(); setTool("path"); };
+  syncPanel();
+
+  // ── dash patterns, Morse included
+  const MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---",
+    K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-",
+    W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....",
+    6: "-....", 7: "--...", 8: "---..", 9: "----." };
+  function dashArray(sh) {
+    const u = Math.max(1, sh.strokeWidth || 1);
+    if (!sh.dash || sh.dash === "solid") return "";
+    if (sh.dash === "dashed") return `${4 * u} ${3 * u}`;
+    if (sh.dash === "dotted") return `${u} ${2 * u}`;
+    // Morse: dot 1, dash 3, gap in a letter 1, between letters 3, between words 7 (units)
+    const out = [];
+    for (const word of (sh.morse || "SOS").toUpperCase().split(/\s+/).filter(Boolean)) {
+      for (const ch of word) { const code = MORSE[ch]; if (!code) continue;
+        for (const s of code) out.push(s === "." ? u : 3 * u, u);
+        out[out.length - 1] = 3 * u; }
+      if (out.length) out[out.length - 1] = 7 * u;
+    }
+    return out.join(" ");
+  }
+  const _toLine2 = shapeToSVGLine;
+  shapeToSVGLine = function (sh) {
+    const s = _toLine2(sh), d = sh.type === "line" ? dashArray(sh) : "";
+    return d ? s.replace(/\/>$/, ` stroke-dasharray="${d}"/>`) : s;
+  };
+  const _apply2 = applyShapeToEl;
+  applyShapeToEl = function (el, sh) {
+    _apply2(el, sh);
+    if (sh.type === "line") { const d = dashArray(sh); if (d) el.setAttribute("stroke-dasharray", d); else el.removeAttribute("stroke-dasharray"); }
+  };
+
+  // ── new shapes take the tool settings (line style, pen fill/stroke)
+  const known = new Set(state.shapes.map((s) => s.id));
+  const _push = pushHistory;
+  pushHistory = function () {
+    for (const sh of state.shapes) {
+      if (known.has(sh.id)) continue;
+      known.add(sh.id);
+      if (sh.type === "line" && sh.dash === undefined) { sh.dash = opt.line; sh.morse = opt.morse; sh.strokeWidth = opt.width || 1;
+        if (opt.strokeOn) sh.stroke = opt.strokeColor; }
+      if (sh.type === "path" && !sh.tri && sh.pen === undefined) {
+        sh.pen = opt.pen;
+        sh.fill = opt.pen === "fill" || opt.pen === "both" ? opt.fillColor : "none";
+        sh.stroke = opt.pen === "stroke" || opt.pen === "both" ? opt.strokeColor : "none";
+        sh.strokeWidth = opt.width || 1;
+      }
+    }
+    _push();
+  };
+
+  // ── tool switching and key cycling
+  const blockTool = () => (opt.block === "rect" ? "rect" : opt.block === "ellipse" ? "ellipse" : "tri");
+  const hints = () => ({
+    pixel: `像素筆 ${NAME.brush[opt.brush]}：拖曳畫格子 · Alt 拖曳擦 · Shift 點吸色 · 再按 B 換大小`,
+    erase: `橡皮擦：${NAME.erase[opt.erase]} · 再按 E 切換`,
+    rect: "塊狀：方形 · 再按 R 換圓形、三角形", ellipse: "塊狀：圓形 · 再按 R 換三角形、方形",
+    tri: "塊狀：三角形（拖曳畫出外框範圍）· 再按 R 換方形",
+    line: `線條：${NAME.line[opt.line]}${opt.line === "morse" ? "（" + opt.morse + "）" : ""} · 點兩下定兩端 · 再按 L 切換`,
+    path: `鋼筆：${NAME.pen[opt.pen]} · 再按 P 切換`,
+  });
+  const _setTool = setTool;
+  setTool = function (tool) {
+    _setTool(tool);
+    const h = hints()[tool]; if (h) $("status-hint").textContent = h;
+    document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active",
+      b.dataset.tool === tool || (tool === "tri" && b.dataset.tool === "rect")));
+  };
+  const next = (key) => { const list = V[key], i = list.indexOf(opt[key]); opt[key] = list[(i + 1) % list.length]; syncPanel(); };
+  window.addEventListener("keydown", (e) => {
+    const tag = document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const cur = state.tool;
+    let handled = true;
+    if (k === "b") { if (cur === "pixel") next("brush"); setTool("pixel"); }
+    else if (k === "e") { if (cur === "erase") next("erase"); setTool("erase"); }
+    else if (k === "r") { if (["rect", "ellipse", "tri"].includes(cur)) next("block"); setTool(blockTool()); }
+    else if (k === "l") { if (cur === "line") next("line"); setTool("line"); }
+    else if (k === "p") { if (cur === "path") next("pen"); setTool("path"); }
+    else handled = false;
+    if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  // toolbox: eraser and triangle buttons
+  const del = $("tool-delete");
+  const eb = document.createElement("button");
+  eb.className = "tool-btn"; eb.dataset.tool = "erase"; eb.id = "tool-erase"; eb.title = "橡皮擦 (E)：像素／物件";
+  eb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3l5 5-11 11H5l-2-2L16 3z"/><path d="M12 7l5 5"/></svg><span class="tool-key">E</span>';
+  del.parentNode.insertBefore(eb, del.previousElementSibling);
+  eb.addEventListener("click", () => setTool("erase"));
+  const rb = $("tool-rect");
+  rb.addEventListener("click", () => { opt.block = "rect"; syncPanel(); });
+  $("tool-ellipse").addEventListener("click", () => { opt.block = "ellipse"; syncPanel(); });
+
+  // ── triangle and eraser on the canvas
+  let drag = null;
+  const _dispatch2 = dispatch;
+  dispatch = function (event, e, pt) {
+    if (state.tool === "tri") { drag = { kind: "tri", x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y }; return; }
+    if (state.tool === "erase") {
+      const p = getSVGPt(e);
+      if (opt.erase === "object") {
+        const id = hitTestShapes(p.x, p.y); if (!id) return;
+        state.shapes = state.shapes.filter((s) => s.id !== id);      // only that shape, not its group
+        state.selectedIds = state.selectedIds.filter((s) => s !== id);
+        pushHistory(); renderAll(); return;
+      }
+      drag = { kind: "erase" }; eraseAt(p); return;
+    }
+    return _dispatch2(event, e, pt);
+  };
+  function eraseAt(p) {
+    const n = opt.brush;
+    for (let i = state.shapes.length - 1; i >= 0; i--) {
+      const sh = state.shapes[i];
+      if (sh.type !== "pixels" || !sh.visible || sh.locked) continue;
+      const cx = Math.floor((p.x - sh.x) / sh.cell), cy = Math.floor((p.y - sh.y) / sh.cell);
+      if (cx < 0 || cy < 0 || cx >= sh.cols || cy >= sh.rows) continue;
+      for (let dx = 0; dx < n; dx++) for (let dy = 0; dy < n; dy++) delete sh.px[(cx + dx) + "," + (cy + dy)];
+      renderCanvas(); return;
+    }
+  }
+  function triPreview() {
+    const pl = $("preview-layer"); pl.textContent = "";
+    if (!drag || drag.kind !== "tri") return;
+    const { x0, y0, x1, y1 } = drag;
+    pl.appendChild(svgEl("polygon", { points: `${(x0 + x1) / 2},${Math.min(y0, y1)} ${Math.max(x0, x1)},${Math.max(y0, y1)} ${Math.min(x0, x1)},${Math.max(y0, y1)}`,
+      fill: "rgba(99,102,241,.15)", stroke: "#6366f1", "stroke-dasharray": "4 3", "stroke-width": 1 / state.zoom }));
+  }
+  window.addEventListener("mousemove", (e) => {
+    if (!drag) return;
+    if (drag.kind === "erase") { eraseAt(getSVGPt(e)); return; }
+    const p = getSnapSVGPt(e); drag.x1 = p.x; drag.y1 = p.y; triPreview();
+  });
+  window.addEventListener("mouseup", () => {
+    if (!drag) return;
+    const d = drag; drag = null; $("preview-layer").textContent = "";
+    if (d.kind === "erase") { pushHistory(); renderAll(); return; }
+    const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
+    if (x1 - x0 < 2 && y1 - y0 < 2) return;
+    state.counts.path = (state.counts.path || 0) + 1;
+    const sh = { id: genId(), type: "path", name: `三角形 ${state.counts.path}`, visible: true, locked: false, tri: true,
+      fill: state.defaultFill, stroke: state.defaultStroke, strokeWidth: state.defaultStrokeWidth, opacity: 1,
+      nodes: [{ x: (x0 + x1) / 2, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], closed: true };
+    state.shapes.push(sh); state.selectedIds = [sh.id]; pushHistory(); renderAll();
+  });
+})();
+</script>
+<style>
+/* ─── p5.js mode ─── */
+#p5-pane { display: none; flex: 1; min-width: 0; overflow: hidden; }
+#app.p5-mode #toolbox, #app.p5-mode #canvas-scroll, #app.p5-mode #rightpanel { display: none; }
+#app.p5-mode #p5-pane { display: flex; }
+#app.p5-mode #topbar .svg-only, #app.p5-mode #statusbar { display: none; }
+#p5-left { width: 46%; min-width: 240px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--bg1); }
+#p5-bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+#p5-bar select, #p5-bar label { font-size: 12px; color: var(--text); }
+#p5-bar select { height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg2); padding: 0 6px; }
+#p5-editor { flex: 1; overflow: hidden; }
+#p5-editor .CodeMirror, #p5-editor textarea { height: 100%; width: 100%; font-size: 12px; font-family: 'Fira Code', 'Cascadia Code', monospace; }
+#p5-editor textarea { border: 0; padding: 8px; resize: none; background: var(--bg2); color: var(--text); }
+#p5-log { min-height: 22px; max-height: 30%; overflow: auto; padding: 4px 8px; font: 11px monospace; color: var(--text2); border-top: 1px solid var(--border); white-space: pre-wrap; }
+#p5-log.err { color: var(--danger); }
+#p5-right { flex: 1; min-width: 0; background: #111; display: flex; }
+#p5-split { flex: 0 0 6px; cursor: col-resize; background: var(--border); touch-action: none; }
+#p5-split:hover, #p5-split.dragging { background: var(--accent); }
+#app.p5-splitting #p5-frame { pointer-events: none; }
+#p5-frame { flex: 1; border: 0; width: 100%; height: 100%; }
+#btn-mode { font-weight: 600; }
+</style>
+<script>
+(function () {
+  "use strict";
+  // p5.js mode: write a sketch on the left, run it in a sandboxed frame on the right.
+  // p5.js 2.3.4 is vendored at vendor/p5.min.js (LGPL-2.1, see vendor/p5.LICENSE.txt).
+  const $ = (id) => document.getElementById(id);
+  const KEY = "cyanbasu.p5.code";
+  const P5_URL = new URL("vendor/p5.min.js", location.href).href;
+  // banner templates: a template is one slide (window.CAROUSEL_SLIDES.push({...})); the layout engine is vendor/cb-kit-banner.js
+  const KIT_URL = new URL("vendor/cb-kit-banner.js", location.href).href;
+  const TEMPLATES = ["banner-ring", "banner-bars", "banner-tower", "banner-stamp"];
+  const isSlide = (code) => /CAROUSEL_SLIDES/.test(code);
+  const JS_MODE = "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js";
+  const zh = () => state.lang === "zh-TW";
+  const S = (a, b) => (zh() ? a : b);
+
+  const EXAMPLES = {
+    hello: `// p5.js 2.x — edit and press Ctrl+Enter
+function setup() {
+  createCanvas(1280, 720);
+  textFont('sans-serif');
+}
+
+function draw() {
+  background(255, 248, 248);
+  const t = millis() / 1000;
+  noStroke();
+  for (let i = 0; i < 12; i++) {
+    const a = t + i * TWO_PI / 12;
+    fill(i % 2 ? '#e80010' : '#1074b8');
+    circle(width / 2 + cos(a) * 220, height / 2 + sin(a) * 220, 28 + 18 * sin(t * 2 + i));
+  }
+  fill('#241814');
+  textAlign(CENTER, CENTER);
+  textSize(72);
+  textStyle(BOLD);
+  text('Hello p5.js', width / 2, height / 2);
+}`,
+    countup: `// Motion design basics: timing, easing, a number counting up
+const T = { line: [0.2, 0.8], count: [0.6, 1.4], label: [1.6, 0.6] };
+const HOLD = 3;
+let t0;
+
+function setup() { createCanvas(1920, 1080); t0 = millis(); }
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const p = (k) => { const [s, d] = T[k]; return ease(constrain(((millis() - t0) / 1000 - s) / d, 0, 1)); };
+
+function draw() {
+  if ((millis() - t0) / 1000 > 4 + HOLD) t0 = millis();
+  background('#fff8f8');
+  stroke('#1074b8'); strokeWeight(4);
+  line(300, 300, 300 + 1320 * p('line'), 300);
+  noStroke(); fill('#e80010'); textStyle(BOLD); textSize(320);
+  text(Math.round(100 * p('count')), 300, 680);
+  fill(36, 24, 20, 255 * p('label')); textSize(72);
+  text('percent', 300, 800);
+}
+
+function keyPressed() { if (key === 'r') t0 = millis(); }`,
+  };
+
+  // ── UI
+  const lang = $("btn-lang");
+  const modeBtn = document.createElement("button");
+  modeBtn.className = "tb-btn"; modeBtn.id = "btn-mode";
+  lang.parentNode.insertBefore(modeBtn, lang);
+  // header buttons that only make sense for the SVG canvas
+  ["btn-undo", "btn-redo", "btn-snap", "btn-zoom-out", "zoom-display", "btn-zoom-in", "btn-zoom-reset", "btn-export",
+   "btn-px-theme", "btn-px-open", "btn-px-save"].forEach((id) => { const el = $(id); if (el) el.classList.add("svg-only"); });
+  document.querySelectorAll("#topbar .sep").forEach((el) => el.classList.add("svg-only"));
+
+  const pane = document.createElement("div");
+  pane.id = "p5-pane";
+  pane.innerHTML = `
+    <div id="p5-left">
+      <div id="p5-bar">
+        <button class="tb-btn primary" id="p5-run"></button>
+        <button class="tb-btn" id="p5-stop"></button>
+        <label><input type="checkbox" id="p5-auto"> <span id="p5-auto-l"></span></label>
+        <select id="p5-ex"></select>
+        <button class="tb-btn" id="p5-open"></button>
+        <button class="tb-btn" id="p5-save"></button>
+        <input type="file" id="p5-file" accept=".js,.txt,text/javascript,text/plain" hidden>
+      </div>
+      <div id="p5-editor"></div>
+      <div id="p5-log"></div>
+    </div>
+    <div id="p5-split" role="separator" aria-orientation="vertical"></div>
+    <div id="p5-right"><iframe id="p5-frame" sandbox="allow-scripts allow-downloads" title="p5.js"></iframe></div>`;
+  $("workspace").appendChild(pane);
+
+  // drag the divider to resize the preview; the canvas refits at its own aspect ratio
+  const split = $("p5-split");
+  split.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    split.setPointerCapture(e.pointerId);
+    split.classList.add("dragging");
+    $("app").classList.add("p5-splitting");
+  });
+  split.addEventListener("pointermove", (e) => {
+    if (!split.hasPointerCapture(e.pointerId)) return;
+    const box = pane.getBoundingClientRect();
+    const w = Math.min(Math.max(e.clientX - box.left, 240), box.width - 160);
+    $("p5-left").style.width = w + "px";
+    if (cm) cm.refresh();
+  });
+  const endSplit = () => { split.classList.remove("dragging"); $("app").classList.remove("p5-splitting"); };
+  split.addEventListener("pointerup", endSplit);
+  split.addEventListener("pointercancel", endSplit);
+  split.addEventListener("dblclick", () => { $("p5-left").style.width = ""; if (cm) cm.refresh(); });
+
+  function labels() {
+    modeBtn.textContent = document.getElementById("app").classList.contains("p5-mode") ? "SVG" : "p5.js";
+    modeBtn.title = S("切換 SVG 編輯與 p5.js 執行模式", "Switch between SVG editing and p5.js mode");
+    $("p5-run").textContent = S("執行", "Run"); $("p5-run").title = "Ctrl+Enter";
+    $("p5-stop").textContent = S("停止", "Stop");
+    $("p5-auto-l").textContent = S("自動執行", "Auto-run");
+    $("p5-open").textContent = S("開檔", "Open");
+    $("p5-save").textContent = S("存檔", "Save");
+    const ex = $("p5-ex"), cur = ex.selectedIndex;
+    ex.innerHTML = "";
+    [["", S("範例…", "Examples…")], ["hello", S("基本動態", "Basic motion")], ["countup", S("計數動畫", "Count-up")],
+     ["banner-ring", S("Banner 範本：大數字＋圓環", "Banner: number + ring")],
+     ["banner-bars", S("Banner 範本：大數字＋長條", "Banner: number + bars")],
+     ["banner-tower", S("Banner 範本：大數字＋樓層", "Banner: number + building")],
+     ["banner-stamp", S("Banner 範本：大字章＋排名列", "Banner: stamp + ranking")]]
+      .forEach(([v, n]) => { const o = document.createElement("option"); o.value = v; o.textContent = n; ex.appendChild(o); });
+    ex.selectedIndex = Math.max(0, cur);
+  }
+  labels();
+  lang.addEventListener("click", () => setTimeout(labels, 0));
+
+  // ── editor (CodeMirror when available, textarea otherwise)
+  let cm = null, ta = null;
+  function loadSaved() {
+    try {
+      const v = localStorage.getItem(KEY);
+      if (typeof v === "string" && v.length > 0 && v.length < 2e6) return v;
+    } catch (e) { /* storage blocked */ }
+    return EXAMPLES.hello;
+  }
+  const getCode = () => (cm ? cm.getValue() : ta ? ta.value : "");
+  const setCode = (s) => { if (cm) cm.setValue(s); else if (ta) ta.value = s; save(); };
+  function save() { try { localStorage.setItem(KEY, getCode()); } catch (e) { /* storage full or blocked */ } }
+
+  function buildEditor() {
+    if (cm || ta) return;
+    const host = $("p5-editor"), code = loadSaved();
+    if (typeof CodeMirror === "undefined") {
+      ta = document.createElement("textarea"); ta.spellcheck = false; ta.value = code; host.appendChild(ta);
+      ta.addEventListener("input", onEdit);
+      return;
+    }
+    cm = CodeMirror(host, { value: code, mode: "javascript", theme: state.darkMode ? "dracula" : "default",
+      lineNumbers: true, tabSize: 2, indentUnit: 2, lineWrapping: false });
+    cm.on("change", onEdit);
+    if (!CodeMirror.modes.javascript) {
+      const s = document.createElement("script"); s.src = JS_MODE;
+      s.onload = () => cm && cm.setOption("mode", "javascript");
+      document.head.appendChild(s);
+    }
+  }
+  let autoTimer = 0;
+  function onEdit() { save(); if ($("p5-auto").checked) { clearTimeout(autoTimer); autoTimer = setTimeout(run, 800); } }
+
+  // ── runner
+  const frame = $("p5-frame");
+  const HEAD = [
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
+    "<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}",
+    "canvas{position:fixed;left:0;top:0;width:auto!important;height:auto!important;transform-origin:0 0;touch-action:none;cursor:grab}</style>",
+    // preview view: fit to the frame at the canvas aspect ratio; drag to move, wheel to zoom, double-click to fit again
+    "<script>(function(){var z=1,dx=0,dy=0,drag=null,last='';",
+    "function cv(){return document.querySelector('canvas')}",
+    "function fit(){var c=cv();if(!c||!c.width||!c.height)return;var s=Math.min(innerWidth/c.width,innerHeight/c.height)*z;",
+    "var t='translate('+((innerWidth-c.width*s)/2+dx)+'px,'+((innerHeight-c.height*s)/2+dy)+'px) scale('+s+')';",
+    "if(t!==last||c.style.transform!==t){c.style.transform=t;last=t}}",
+    "(function loop(){fit();requestAnimationFrame(loop)})();",
+    "addEventListener('pointerdown',function(e){if(e.button===0&&e.target===cv())drag={x:e.clientX-dx,y:e.clientY-dy}},true);",
+    "addEventListener('pointermove',function(e){if(!drag)return;if(!(e.buttons&1)){drag=null;return}dx=e.clientX-drag.x;dy=e.clientY-drag.y},true);",
+    "addEventListener('pointerup',function(){drag=null},true);addEventListener('pointercancel',function(){drag=null},true);",
+    "addEventListener('wheel',function(e){e.preventDefault();var n=Math.min(8,Math.max(.2,z*(e.deltaY<0?1.1:1/1.1))),k=n/z;",
+    "var mx=e.clientX-innerWidth/2,my=e.clientY-innerHeight/2;dx=mx-(mx-dx)*k;dy=my-(my-dy)*k;z=n},{passive:false});",
+    "addEventListener('dblclick',function(){z=1;dx=0;dy=0},true)})();<\/script>",
+    "<script>function __ln(st){var m=/about:srcdoc:(\\d+)/.exec(String(st||''));return m?+m[1]:0}",
+    "addEventListener('error',function(e){parent.postMessage({cyanbasu:'err',msg:String(e.message),line:__ln(e.error&&e.error.stack)||e.lineno},'*')});",
+    "addEventListener('unhandledrejection',function(e){parent.postMessage({cyanbasu:'err',msg:String(e.reason),line:__ln(e.reason&&e.reason.stack)},'*')});",
+    "<\/script>",
+  ];
+  function run() {
+    const code = getCode().replace(/<\/script/gi, "<\\/script");
+    const slide = isSlide(code);
+    // a banner slide needs the layout engine before it and a preview call after it
+    const head = HEAD.concat([`<script src="${P5_URL}"><\/script>`], slide ? [`<script src="${KIT_URL}"><\/script>`] : [], ["<script>"]);
+    const offset = head.join("\n").split("\n").length;   // user code starts on this line + 1
+    frame.dataset.offset = offset;
+    const tail = slide ? "\n<\/script><script>window.CAROUSEL_KITS && CAROUSEL_KITS.banner.preview();<\/script>" : "\n<\/script>";
+    frame.srcdoc = head.join("\n") + "\n" + code + tail + "</head><body></body></html>";
+    log(slide ? S("執行中（Banner：點一下畫面後按 L 中英、E 進場、M 圖形、O 順序、D 深淺、S 存 PNG、G 存 GIF）",
+                  "Running (Banner: click the canvas, then L zh/en, E entrance, M graphic, O order, D dark, S PNG, G GIF)")
+              : S("執行中（預覽：拖曳移動、滾輪縮放、雙擊還原；拖中間分隔線改大小）",
+                  "Running (preview: drag to move, wheel to zoom, double-click to fit; drag the divider to resize)"), false);
+  }
+  function stop() { frame.srcdoc = "<!DOCTYPE html><body style=\"margin:0;background:#111\"></body>"; log(S("已停止", "Stopped"), false); }
+  function log(msg, err) { const el = $("p5-log"); el.textContent = msg; el.classList.toggle("err", !!err); }
+  window.addEventListener("message", (e) => {
+    if (e.source !== frame.contentWindow || !e.data || e.data.cyanbasu !== "err") return;
+    const ln = e.data.line ? Math.max(1, e.data.line - (+frame.dataset.offset || 0)) : 0;
+    log((ln ? S(`第 ${ln} 行：`, `Line ${ln}: `) : "") + e.data.msg, true);
+  });
+
+  // ── wiring
+  function setMode(on) {
+    document.getElementById("app").classList.toggle("p5-mode", on);
+    if (on) { buildEditor(); if (cm) setTimeout(() => cm.refresh(), 0); run(); } else stop();
+    labels();
+  }
+  modeBtn.addEventListener("click", () => setMode(!document.getElementById("app").classList.contains("p5-mode")));
+  $("p5-run").addEventListener("click", run);
+  $("p5-stop").addEventListener("click", stop);
+  $("p5-ex").addEventListener("change", (e) => {
+    const k = e.target.value; if (!k) return;
+    if (getCode().trim() && !confirm(S("用範例取代目前的程式碼？", "Replace the current code with the example?"))) { e.target.selectedIndex = 0; return; }
+    e.target.selectedIndex = 0;
+    if (EXAMPLES[k]) { setCode(EXAMPLES[k]); run(); return; }
+    if (!TEMPLATES.includes(k)) return;
+    fetch(new URL(`templates/${k}.js`, location.href).href).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then((t) => { setCode(t); run(); })
+      .catch((er) => log(S("範本載入失敗（請用網址開啟本頁，不要直接開檔）：", "Could not load the template (open this page over http, not as a file): ") + er.message, true));
+  });
+  $("p5-open").addEventListener("click", () => $("p5-file").click());
+  $("p5-file").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then((s) => { setCode(s); run(); log(f.name, false); }); e.target.value = "";
+  });
+  $("p5-save").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([getCode()], { type: "text/javascript" }));
+    a.download = "sketch.js"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // keep the SVG editor's single-key shortcuts away from the code editor
+  pane.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+    e.stopPropagation();
+  });
+  // in p5 mode the SVG canvas is hidden: its shortcuts (Delete, Ctrl+Z…) must not act on it
+  window.addEventListener("keydown", (e) => {
+    if (document.getElementById("app").classList.contains("p5-mode") && !pane.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  $("btn-dark").addEventListener("click", () => setTimeout(() => cm && cm.setOption("theme", state.darkMode ? "dracula" : "default"), 0));
+})();
+</script>
+</body>
+</html>
