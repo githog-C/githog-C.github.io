@@ -51,7 +51,6 @@
     _endTs: 0,
     errors: 0,
     finished: false,
-    timer: null,
     compareMode: 'A'
   };
 
@@ -285,10 +284,12 @@
   }
   function enterFocusMode() {
     document.body.classList.add('focus-mode');
+    keepCursorVisible();
     $('#input').focus();
   }
   function exitFocusMode() {
     document.body.classList.remove('focus-mode');
+    keepCursorVisible();
     $('#input').focus();
   }
 
@@ -451,7 +452,7 @@
     const qs = questionsForCurrentTab();
     if (!qs.length) {
       state.target = ''; state.currentIdx = 0;
-      renderDisplay(); return;
+      buildDisplay(); return;
     }
     state.currentIdx = pickRandom(qs);
     const sel = $('#qSelect');
@@ -471,52 +472,65 @@
     stopTimer();
     const input = $('#input');
     input.value = '';
-    renderDisplay(); renderStats();
+    buildDisplay(); renderStats();
     if (state.mode === 'depth' && state.tabId === 'lyrics') renderListenRow();
   }
 
-  function renderDisplay() {
+  // 換題時建立一次；打字時只更新有變動的字，不重建，畫面才不會跳
+  let chars = [];
+  let marks = [];
+
+  function buildDisplay() {
     const disp = $('#display');
     const tab  = currentTabMeta();
-    disp.className = 'display' + (tab.kind === 'cn' ? ' cn' : '');
-    disp.innerHTML = '';
     const target = state.target;
-    const typed  = state.typed;
-    const tokens = tab.kind === 'code' ? lightTokenize(target) : null;
-    if (tokens) {
-      let pos = 0;
-      for (const tk of tokens) {
-        const frag = document.createDocumentFragment();
-        for (const ch of tk.text) {
-          const span = makeCharSpan(ch, pos, typed);
-          if (tk.cls) span.classList.add(tk.cls);
-          frag.appendChild(span); pos++;
-        }
-        disp.appendChild(frag);
+    const frag = document.createDocumentFragment();
+    chars = []; marks = [];
+    const add = (ch, cls) => {
+      const span = document.createElement('span');
+      span.className = 'ch' + (cls ? ' ' + cls : '');
+      span.textContent = ch === '\n' ? '\u21b5\n' : ch; // ↵
+      frag.appendChild(span);
+      chars.push(span); marks.push('');
+    };
+    if (tab.kind === 'code') {
+      for (const tk of lightTokenize(target)) {
+        for (let i = 0; i < tk.text.length; i++) add(tk.text[i], tk.cls);
       }
     } else {
-      for (let i = 0; i < target.length; i++) {
-        disp.appendChild(makeCharSpan(target[i], i, typed));
-      }
+      for (let i = 0; i < target.length; i++) add(target[i], '');
     }
-    $('.ch.cursor')?.scrollIntoView({ block: 'center' });
+    disp.className = 'display' + (tab.kind === 'cn' ? ' cn' : '');
+    disp.replaceChildren(frag);
+    disp.scrollTop = 0;
+    updateDisplay();
   }
 
-  function makeCharSpan(ch, i, typed) {
-    const span = document.createElement('span');
-    span.className = 'ch';
-    if (ch === '\n') {
-      span.textContent = '\u21b5'; // ↵
-      span.appendChild(document.createTextNode('\n'));
-    } else {
-      span.textContent = ch;
+  function updateDisplay() {
+    const target = state.target;
+    const typed  = state.typed;
+    for (let i = 0; i < chars.length; i++) {
+      const m = i < typed.length ? (typed[i] === target[i] ? 'done' : 'err')
+              : i === typed.length ? 'cursor' : '';
+      if (m === marks[i]) continue;
+      if (marks[i]) chars[i].classList.remove(marks[i]);
+      if (m) chars[i].classList.add(m);
+      marks[i] = m;
     }
-    if (i < typed.length) {
-      span.classList.add(typed[i] === ch ? 'done' : 'err');
-    } else if (i === typed.length) {
-      span.classList.add('cursor');
-    }
-    return span;
+    keepCursorVisible();
+  }
+
+  // 只捲題目框，不捲整頁；而且一次捲整行，同一行打字時完全不動
+  function keepCursorVisible() {
+    const cur = chars[Math.min(state.typed.length, chars.length - 1)];
+    if (!cur) return;
+    const disp = $('#display');
+    const line = parseFloat(getComputedStyle(disp).lineHeight);
+    const top  = cur.getClientRects()[0].top - disp.getBoundingClientRect().top - disp.clientTop + disp.scrollTop;
+    const row  = Math.round((top - (line - cur.getClientRects()[0].height) / 2) / line);
+    const rows = Math.max(1, Math.floor(disp.clientHeight / line + 0.05));
+    const to   = Math.max(0, row - Math.floor((rows - 1) / 2)) * line;
+    if (Math.abs(disp.scrollTop - to) > 1) disp.scrollTop = to;
   }
 
   // ---------- 簡易程式碼 token 化 ----------
@@ -570,6 +584,11 @@
   function onInput(e) {
     const v = e.target.value;
     if (state.finished) return;
+    // 注音、拼音選字途中先不判對錯，選定後再算
+    if (e.isComposing) {
+      if (state.startTs === 0) { state.startTs = performance.now(); startTimer(); }
+      return;
+    }
     if (state.startTs === 0 && v.length > 0) { state.startTs = performance.now(); startTimer(); }
     state.typed = v;
     let errCount = 0;
@@ -577,10 +596,18 @@
     for (let i = 0; i < lim; i++) { if (v[i] !== state.target[i]) errCount++; }
     errCount += Math.max(0, v.length - state.target.length);
     state.errors = errCount;
-    renderDisplay(); renderStats();
+    updateDisplay(); renderStats();
     if (v === state.target) {
       state.finished = true; stopTimer(); renderStats();
     }
+  }
+
+  const statText = {};
+  function setStat(key, val) {
+    const v = String(val);
+    if (statText[key] === v) return;
+    statText[key] = v;
+    $('#v-' + key).textContent = v;
   }
 
   function renderStats() {
@@ -594,31 +621,32 @@
     const typedLen   = state.typed.length;
     const correct    = Math.max(0, typedLen - state.errors);
     const acc  = typedLen > 0 ? Math.max(0, Math.round((correct / typedLen) * 1000) / 10) : 0;
-    const cpm  = elapsedSec > 0 ? Math.round((correct / elapsedSec) * 60) : 0;
-    const wpm  = elapsedSec > 0 ? Math.round(((correct / 5) / elapsedSec) * 60) : 0;
-    if (isCN) {
-      $('#statSpeed').innerHTML = `CPM <span class="v">${cpm}</span>`;
-    } else {
-      $('#statSpeed').innerHTML = `WPM <span class="v">${wpm}</span>\u3000CPM <span class="v">${cpm}</span>`;
-    }
-    $('#statAcc').innerHTML  = `\u6b63\u78ba\u7387 <span class="v">${acc}%</span>`;
-    $('#statTime').innerHTML = `\u6642\u9593 <span class="v">${elapsedSec.toFixed(1)}s</span>`;
-    $('#statErr').innerHTML  = `\u932f\u8aa4 <span class="v err">${state.errors}</span>`;
+    // 剛開始打時間太短，算出來的速度沒有意義，滿一秒才顯示
+    const cpm  = elapsedSec > 1 ? Math.round((correct / elapsedSec) * 60) : 0;
+    const wpm  = elapsedSec > 1 ? Math.round(((correct / 5) / elapsedSec) * 60) : 0;
+    setStat('wpm', isCN ? '' : wpm);
+    $('#statWpm').hidden = isCN;
+    setStat('cpm', cpm);
+    setStat('acc', acc + '%');
+    setStat('time', elapsedSec.toFixed(1) + 's');
+    setStat('err', state.errors);
   }
 
-  let timerRaf = null;
+  let timer = null;
   function startTimer() {
-    function loop() { renderStats(); timerRaf = requestAnimationFrame(loop); }
-    timerRaf = requestAnimationFrame(loop);
+    stopTimer();
+    timer = setInterval(renderStats, 200);
   }
   function stopTimer() {
-    if (timerRaf) cancelAnimationFrame(timerRaf);
-    timerRaf = null;
+    if (timer) clearInterval(timer);
+    timer = null;
   }
 
   // ---------- 啟動 ----------
   async function init() {
     $('#input').addEventListener('input', onInput);
+    $('#input').addEventListener('compositionend', onInput);
+    window.addEventListener('resize', keepCursorVisible);
     $('#restartBtn').addEventListener('click', () => { loadQuestion(); $('#input').focus(); });
     $('#nextBtn').addEventListener('click', () => {
       const qs = questionsForCurrentTab();

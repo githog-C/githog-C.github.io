@@ -13,8 +13,10 @@
     <h1>
       <span id="titleMain">Type to Reach You　打字練習</span><span id="titleCredit" class="credit" style="display:none;"></span>
     </h1>
-    <nav id="titleSocial" class="title-social" hidden aria-label="社群"></nav>
-    <div id="titleShop" class="title-shop" hidden></div>
+    <div class="title-extra">
+      <nav id="titleSocial" class="title-social" hidden aria-label="社群"></nav>
+      <div id="titleShop" class="title-shop" hidden></div>
+    </div>
   </header>
 
   <!-- Tabs -->
@@ -23,6 +25,31 @@
   <!-- Question controls -->
   <div class="q-controls" id="qControls"></div>
 
+  <!-- Target display -->
+  <div class="display-wrap">
+    <div id="display" class="display" aria-live="polite"></div>
+    <span class="focus-toggle" id="focusToggle" role="button" tabindex="0" aria-label="專注模式">［-□-］</span>
+  </div>
+
+  <!-- Input area -->
+  <textarea id="input" class="input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="從這裡開始打字…"></textarea>
+
+  <!-- Stats -->
+  <div class="stats">
+    <span class="stat" id="statCpm">CPM <span class="v" id="v-cpm">0</span></span>
+    <span class="stat" id="statAcc">正確率 <span class="v" id="v-acc">0%</span></span>
+    <span class="stat" id="statTime">時間 <span class="v" id="v-time">0.0s</span></span>
+    <span class="stat" id="statErr">錯誤 <span class="v err" id="v-err">0</span></span>
+    <span class="stat" id="statWpm">WPM <span class="v" id="v-wpm">0</span></span>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button id="restartBtn" class="btn" type="button">重新開始</button>
+    <button id="nextBtn" class="btn" type="button">下一題</button>
+  </div>
+
+  <!-- 只有歌詞分頁才有的列放在最下面，出現時不會推動題目和輸入框 -->
   <!-- Listen bar（深深模式 / 歌詞分頁專用） -->
   <div class="listen-row" id="listenRow" style="display:none;">
     <span class="listen-label">聽我：</span>
@@ -38,29 +65,6 @@
       <option value="A">A 逐字比對</option>
       <option value="B">B 寬鬆比對（預留）</option>
     </select>
-  </div>
-
-  <!-- Target display -->
-  <div class="display-wrap">
-    <div id="display" class="display" aria-live="polite"></div>
-    <span class="focus-toggle" id="focusToggle" role="button" tabindex="0" aria-label="專注模式">［-□-］</span>
-  </div>
-
-  <!-- Input area -->
-  <textarea id="input" class="input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="從這裡開始打字…"></textarea>
-
-  <!-- Stats -->
-  <div class="stats">
-    <span class="stat" id="statSpeed">CPM <span class="v">0</span></span>
-    <span class="stat" id="statAcc">正確率 <span class="v">0%</span></span>
-    <span class="stat" id="statTime">時間 <span class="v">0.0s</span></span>
-    <span class="stat" id="statErr">錯誤 <span class="v err">0</span></span>
-  </div>
-
-  <!-- Actions -->
-  <div class="actions">
-    <button id="restartBtn" class="btn" type="button">重新開始</button>
-    <button id="nextBtn" class="btn" type="button">下一題</button>
   </div>
 
   <footer>
