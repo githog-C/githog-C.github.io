@@ -228,6 +228,7 @@ button.listen-link {
   border: 0 solid var(--bg-alt); border-width: 22px 0; border-radius: 2px;
   box-shadow: 0 0 0 1px var(--border-soft);
   height: calc(var(--line) * 2 + 44px);
+  margin: 0 1px; /* 外框線往內收，和其他框左右切齊 */
   overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
   overscroll-behavior: contain; overflow-anchor: none;
   font-size: 18px; line-height: var(--line); letter-spacing: 0.01em;
